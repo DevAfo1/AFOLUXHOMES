@@ -6,8 +6,12 @@ import { Input } from "@/components/ui/input";
 type ContactMethod = "email" | "phone";
 type SupabaseError = { msg?: string; message?: string; error_description?: string };
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/+$/, "");
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = (
+  import.meta.env.VITE_SUPABASE_URL || "https://pktxjoyzsfsqdgcmcvkn.supabase.co"
+).replace(/\/+$/, "");
+const supabaseAnonKey =
+  import.meta.env.VITE_SUPABASE_ANON_KEY ||
+  "sb_publishable_K8GC_JUDV-071nGNzdqlDA_5OTYq-M8";
 const authConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 function getErrorMessage(payload: SupabaseError, fallback: string) {
