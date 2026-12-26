@@ -2,17 +2,10 @@ import { ArrowLeft, CheckCircle2, Facebook, KeyRound, Mail, Phone, UserRoundPlus
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { isSupabaseConfigured } from "@/lib/supabaseConfig";
 
 type ContactMethod = "email" | "phone";
 type SupabaseError = { msg?: string; message?: string; error_description?: string };
-
-const supabaseUrl = (
-  import.meta.env.VITE_SUPABASE_URL || "https://pktxjoyzsfsqdgcmcvkn.supabase.co"
-).replace(/\/+$/, "");
-const supabaseAnonKey =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  "sb_publishable_K8GC_JUDV-071nGNzdqlDA_5OTYq-M8";
-const authConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 function getErrorMessage(payload: SupabaseError, fallback: string) {
   return payload.msg || payload.message || payload.error_description || fallback;
@@ -30,6 +23,11 @@ async function saveVerifiedProfile(accessToken: string) {
   }
 }
 
+async function getSupabase() {
+  const { supabase } = await import("@/lib/supabaseClient.js");
+  return supabase;
+}
+
 export default function SignUpPage({ onBack }: { onBack: () => void }) {
   const [method, setMethod] = useState<ContactMethod>("email");
   const [message, setMessage] = useState("");
@@ -38,36 +36,44 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
   const [verified, setVerified] = useState(false);
 
   useEffect(() => {
-    const hash = new URLSearchParams(window.location.hash.slice(1));
-    const accessToken = hash.get("access_token");
-    if (!accessToken || !supabaseUrl || !supabaseAnonKey) return;
+    let active = true;
+    const completeSignIn = async () => {
+      if (!window.location.hash.includes("access_token=")) return;
+      const supabase = await getSupabase();
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = data.session?.access_token;
+      if (!accessToken) throw new Error("Social sign-up did not return a valid session.");
 
-    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
-    fetch(`${supabaseUrl}/auth/v1/user`, {
-      headers: {
-        apikey: supabaseAnonKey,
-        Authorization: `Bearer ${accessToken}`,
-      },
-    })
-      .then(async (response) => {
-        const payload = (await response.json()) as { email?: string; phone?: string } & SupabaseError;
-        if (!response.ok) {
-          throw new Error(getErrorMessage(payload, "Social sign-up could not be completed."));
-        }
-        await saveVerifiedProfile(accessToken);
+      const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
+      if (userError) throw userError;
+      await saveVerifiedProfile(accessToken);
+
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      if (active) {
         setVerified(true);
-        setMessage(`Your account is ready${payload.email ? ` for ${payload.email}` : payload.phone ? ` for ${payload.phone}` : ""}. Your profile was saved.`);
-      })
-      .catch((authError: unknown) => {
+        const user = userData.user;
+        setMessage(
+          `Your account is ready${user.email ? ` for ${user.email}` : user.phone ? ` for ${user.phone}` : ""}. Your profile was saved.`,
+        );
+      }
+    };
+
+    completeSignIn().catch((authError: unknown) => {
+      if (active) {
         setError(authError instanceof Error ? authError.message : "Social sign-up could not be completed.");
-      });
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setMessage("");
-    if (!authConfigured || !supabaseUrl || !supabaseAnonKey) {
+    if (!isSupabaseConfigured) {
       setError("Sign-up is not configured yet. Add the Supabase project URL and anon key to the app environment.");
       return;
     }
@@ -76,33 +82,28 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
     const password = String(form.get("password") || "");
     const fullName = String(form.get("fullName") || "").trim();
     const identifier = String(form.get("identifier") || "").trim();
-    const payload =
-      method === "email"
-        ? { email: identifier, password, data: { full_name: fullName } }
-        : { phone: identifier, password, data: { full_name: fullName } };
 
     try {
-      const response = await fetch(`${supabaseUrl}/auth/v1/signup`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: supabaseAnonKey,
-        },
-        body: JSON.stringify(payload),
-      });
-      const result = (await response.json()) as {
-        access_token?: string;
-        user?: { email?: string; phone?: string; identities?: unknown[] };
-      } & SupabaseError;
-      if (!response.ok) {
-        throw new Error(getErrorMessage(result, "Account creation failed. Please try again."));
-      }
+      const supabase = await getSupabase();
+      const result =
+        method === "email"
+          ? await supabase.auth.signUp({
+              email: identifier,
+              password,
+              options: { data: { full_name: fullName } },
+            })
+          : await supabase.auth.signUp({
+              phone: identifier,
+              password,
+              options: { data: { full_name: fullName } },
+            });
+      if (result.error) throw result.error;
 
-      if (method === "phone" && !result.access_token) {
+      if (method === "phone" && !result.data.session) {
         setPendingPhone(identifier);
         setMessage("Enter the verification code sent to your phone to finish creating your account.");
-      } else if (result.access_token) {
-        await saveVerifiedProfile(result.access_token);
+      } else if (result.data.session) {
+        await saveVerifiedProfile(result.data.session.access_token);
         setVerified(true);
         setMessage("Your account and profile have been created.");
         event.currentTarget.reset();
@@ -119,27 +120,22 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
     event.preventDefault();
     setError("");
     setMessage("");
-    if (!authConfigured || !supabaseUrl || !supabaseAnonKey) return;
+    if (!isSupabaseConfigured) return;
 
     const form = new FormData(event.currentTarget);
     const token = String(form.get("code") || "").trim();
     try {
-      const response = await fetch(`${supabaseUrl}/auth/v1/verify`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: supabaseAnonKey,
-        },
-        body: JSON.stringify({ phone: pendingPhone, token, type: "sms" }),
+      const supabase = await getSupabase();
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        phone: pendingPhone,
+        token,
+        type: "sms",
       });
-      const result = (await response.json()) as { access_token?: string } & SupabaseError;
-      if (!response.ok) {
-        throw new Error(getErrorMessage(result, "Phone verification failed. Check the code and try again."));
-      }
-      if (!result.access_token) {
+      if (verifyError) throw verifyError;
+      if (!data.session?.access_token) {
         throw new Error("Phone verification completed, but no sign-in session was returned. Please sign in and retry.");
       }
-      await saveVerifiedProfile(result.access_token);
+      await saveVerifiedProfile(data.session.access_token);
       setVerified(true);
       setPendingPhone("");
       setMessage("Your phone number is verified and your account is ready.");
@@ -149,18 +145,20 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
   }
 
   function signUpWith(provider: "google" | "facebook") {
-    if (!authConfigured || !supabaseUrl || !supabaseAnonKey) {
+    if (!isSupabaseConfigured) {
       setError("Social sign-up is not configured yet. Add the Supabase project URL and anon key.");
       return;
     }
+    setError("");
     const redirectTo = `${window.location.origin}${window.location.pathname}`;
-    const params = new URLSearchParams({
-      provider,
-      redirect_to: redirectTo,
-      flow_type: "implicit",
-      apikey: supabaseAnonKey,
-    });
-    window.location.assign(`${supabaseUrl}/auth/v1/authorize?${params.toString()}`);
+    void getSupabase()
+      .then((supabase) => supabase.auth.signInWithOAuth({ provider, options: { redirectTo } }))
+      .then(({ error: oauthError }) => {
+        if (oauthError) setError(oauthError.message);
+      })
+      .catch((oauthError: unknown) => {
+        setError(oauthError instanceof Error ? oauthError.message : "Social sign-up could not be started.");
+      });
   }
 
   return (
@@ -184,7 +182,7 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
             Sign up with your email or phone number, or continue with Google or Facebook.
           </p>
 
-          {!authConfigured && (
+          {!isSupabaseConfigured && (
             <p role="status" className="mt-5 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               Supabase setup is required to enable account sign-up. Configure
               <code className="mx-1 font-semibold">VITE_SUPABASE_URL</code> and
@@ -254,7 +252,7 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
                 </label>
                 {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
                 {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
-                <Button type="submit" disabled={!authConfigured} className="bg-stone-950 text-amber-300">
+                <Button type="submit" disabled={!isSupabaseConfigured} className="bg-stone-950 text-amber-300">
                   Create account
                 </Button>
               </form>
@@ -265,10 +263,10 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
                 <span className="h-px flex-1 bg-stone-200" />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Button type="button" variant="outline" disabled={!authConfigured} onClick={() => signUpWith("google")}>
+                <Button type="button" variant="outline" disabled={!isSupabaseConfigured} onClick={() => signUpWith("google")}>
                   <span aria-hidden="true" className="mr-2 font-bold text-base">G</span> Google
                 </Button>
-                <Button type="button" variant="outline" disabled={!authConfigured} onClick={() => signUpWith("facebook")}>
+                <Button type="button" variant="outline" disabled={!isSupabaseConfigured} onClick={() => signUpWith("facebook")}>
                   <Facebook size={16} className="mr-2 text-blue-700" /> Facebook
                 </Button>
               </div>
