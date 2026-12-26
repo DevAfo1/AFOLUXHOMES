@@ -24,6 +24,8 @@ are implemented as browser-local interactions and saved in that browser's `local
 They are not sent to Afoluxhomes, shared with other visitors, or backed up. Admin access is a
 request form only; it does not create an authenticated account. A server/API and authentication
 provider are required for shared listings, public reviews, notifications, or real admin accounts.
+Uploaded property images and video are saved in browser IndexedDB storage for the current
+device and browser; they are not uploaded to a server.
 
 ## Deployment
 

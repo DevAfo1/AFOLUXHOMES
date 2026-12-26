@@ -5,7 +5,7 @@ import {
   type ListingPageContent,
   type PropertyListing,
 } from "@/data/listings";
-import { readLocalList } from "@/lib/utils";
+import { readLocalList, readListingMedia } from "@/lib/utils";
 import Reveal from "@/components/Reveal";
 import { Button } from "@/components/ui/button";
 
@@ -18,6 +18,9 @@ type Props = {
 export default function ListingDetail({ content, onBack, onOpenReviews }: Props) {
   const [submittedListings, setSubmittedListings] = useState<PropertyListing[]>([]);
   const [storageError, setStorageError] = useState("");
+  const [listingMedia, setListingMedia] = useState<
+    Record<string, { images: string[]; video: string | null }>
+  >({});
 
   useEffect(() => {
     try {
@@ -28,6 +31,37 @@ export default function ListingDetail({ content, onBack, onOpenReviews }: Props)
       );
     }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const createdUrls: string[] = [];
+
+    async function loadMedia() {
+      const nextMedia: Record<string, { images: string[]; video: string | null }> = {};
+      for (const listing of submittedListings) {
+        if (!listing.mediaId) continue;
+        const media = await readListingMedia(listing.mediaId);
+        if (!media) continue;
+        const images = media.images.map((file) => {
+          const url = URL.createObjectURL(file);
+          createdUrls.push(url);
+          return url;
+        });
+        const video = media.video ? URL.createObjectURL(media.video) : null;
+        if (video) createdUrls.push(video);
+        nextMedia[listing.id] = { images, video };
+      }
+      if (!cancelled) setListingMedia(nextMedia);
+    }
+
+    if (submittedListings.length) void loadMedia();
+    else setListingMedia({});
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [submittedListings]);
 
   const allListings = [...submittedListings, ...PROPERTY_LISTINGS];
   const visibleListings = allListings.filter((listing) => {
@@ -86,11 +120,26 @@ export default function ListingDetail({ content, onBack, onOpenReviews }: Props)
               <Reveal key={listing.id} delay={index * 80}>
                 <article className="group h-full overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-xl">
                   <div className="relative h-60 overflow-hidden">
-                    <img
-                      src={listing.image}
-                      alt={listing.title}
-                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
+                    {listingMedia[listing.id]?.video ? (
+                      <video
+                        src={listingMedia[listing.id].video ?? undefined}
+                        controls
+                        preload="metadata"
+                        className="h-full w-full bg-stone-950 object-cover"
+                      />
+                    ) : listingMedia[listing.id]?.images.length ? (
+                      <img
+                        src={listingMedia[listing.id].images[0]}
+                        alt={listing.title}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    ) : (
+                      <img
+                        src={listing.image}
+                        alt={listing.title}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    )}
                     <span className="absolute left-4 top-4 rounded-full bg-stone-950/85 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-300 backdrop-blur">
                       {listing.tag}
                     </span>
@@ -107,6 +156,18 @@ export default function ListingDetail({ content, onBack, onOpenReviews }: Props)
                       <p className="mt-3 text-sm leading-6 text-stone-600">
                         {listing.description}
                       </p>
+                    )}
+                    {listingMedia[listing.id]?.images.length > 1 && (
+                      <div className="mt-4 grid grid-cols-3 gap-2">
+                        {listingMedia[listing.id].images.slice(1).map((url, imageIndex) => (
+                          <img
+                            key={url}
+                            src={url}
+                            alt={`${listing.title} view ${imageIndex + 2}`}
+                            className="h-20 w-full rounded-lg object-cover"
+                          />
+                        ))}
+                      </div>
                     )}
                     {listing.beds > 0 && (
                       <p className="mt-4 border-t border-stone-100 pt-4 text-sm text-stone-600">
