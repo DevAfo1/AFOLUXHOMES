@@ -14,6 +14,18 @@ function getErrorMessage(payload: SupabaseError, fallback: string) {
   return payload.msg || payload.message || payload.error_description || fallback;
 }
 
+async function saveVerifiedProfile(accessToken: string) {
+  const response = await fetch("/api/users/profile", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessToken }),
+  });
+  const result = (await response.json()) as SupabaseError;
+  if (!response.ok) {
+    throw new Error(getErrorMessage(result, "Your verified account profile could not be saved."));
+  }
+}
+
 export default function SignUpPage({ onBack }: { onBack: () => void }) {
   const [method, setMethod] = useState<ContactMethod>("email");
   const [message, setMessage] = useState("");
@@ -38,8 +50,9 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
         if (!response.ok) {
           throw new Error(getErrorMessage(payload, "Social sign-up could not be completed."));
         }
+        await saveVerifiedProfile(accessToken);
         setVerified(true);
-        setMessage(`Your account is ready${payload.email ? ` for ${payload.email}` : payload.phone ? ` for ${payload.phone}` : ""}.`);
+        setMessage(`Your account is ready${payload.email ? ` for ${payload.email}` : payload.phone ? ` for ${payload.phone}` : ""}. Your profile was saved.`);
       })
       .catch((authError: unknown) => {
         setError(authError instanceof Error ? authError.message : "Social sign-up could not be completed.");
@@ -84,13 +97,13 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
       if (method === "phone" && !result.access_token) {
         setPendingPhone(identifier);
         setMessage("Enter the verification code sent to your phone to finish creating your account.");
-      } else {
+      } else if (result.access_token) {
+        await saveVerifiedProfile(result.access_token);
         setVerified(true);
-        setMessage(
-          result.access_token
-            ? "Your account has been created."
-            : "Account request received. Check your email for the confirmation link.",
-        );
+        setMessage("Your account and profile have been created.");
+        event.currentTarget.reset();
+      } else {
+        setMessage("Account request received. Check your email for the confirmation link; your profile will be saved after verification.");
         event.currentTarget.reset();
       }
     } catch (signupError: unknown) {
@@ -115,10 +128,14 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
         },
         body: JSON.stringify({ phone: pendingPhone, token, type: "sms" }),
       });
-      const result = (await response.json()) as SupabaseError;
+      const result = (await response.json()) as { access_token?: string } & SupabaseError;
       if (!response.ok) {
         throw new Error(getErrorMessage(result, "Phone verification failed. Check the code and try again."));
       }
+      if (!result.access_token) {
+        throw new Error("Phone verification completed, but no sign-in session was returned. Please sign in and retry.");
+      }
+      await saveVerifiedProfile(result.access_token);
       setVerified(true);
       setPendingPhone("");
       setMessage("Your phone number is verified and your account is ready.");

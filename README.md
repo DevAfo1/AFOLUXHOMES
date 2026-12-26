@@ -26,13 +26,17 @@ device and browser; they are not uploaded to a server.
 
 ## Authentication setup
 
-Copy `.env.example` to `.env.local` and set the Supabase project URL and anon key. Enable email
-and phone sign-up in Supabase Auth, configure SMS delivery, and enable Google and Facebook
-providers with their OAuth credentials. Add the deployed site URL to Supabase's allowed redirect
-URLs. Set the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` environment variables in the
-deployment project. The anon key is intended for browser use; never expose a Supabase service-role
-key. Passkeys are not implemented because Supabase Auth in this app is not configured with a
-passkey service.
+Copy `.env.example` to `.env.local` for local configuration. Enable email and phone sign-up in
+Supabase Auth, configure SMS delivery, and enable Google and Facebook providers with their OAuth
+credentials. Add the deployed site URL to Supabase's allowed redirect URLs.
+
+The Vercel API verifies Supabase sessions and saves confirmed user profiles in Neon. Run
+`db/schema.sql` against the Neon database, then set `DATABASE_URL`, `SUPABASE_URL`, and
+`SUPABASE_ANON_KEY` as server-side environment variables in Vercel. Set
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the frontend. `DATABASE_URL` must never be
+prefixed with `VITE_` or exposed to the browser. The Supabase anon key is intended for browser use;
+never expose a Supabase service-role key. Passkeys are not implemented because this app is not
+configured with a passkey authentication service.
 
 ## Deployment
 
