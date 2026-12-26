@@ -30,7 +30,7 @@ import Reveal from "@/components/Reveal";
 import CountUp from "@/components/CountUp";
 import Hero3D from "@/components/Hero3D";
 import AddPostForm from "@/components/AddPostForm";
-import AdminSignUp from "@/components/AdminSignUp";
+import SignUpPage from "@/components/SignUpPage";
 import Marquee from "@/components/Marquee";
 
 type MenuItem = { label: string; children?: string[] };
@@ -170,7 +170,9 @@ export default function App() {
   const [detail, setDetail] = useState<string | null>(null);
   const [showReviews, setShowReviews] = useState(false);
   const [showAddPost, setShowAddPost] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
+  const [showSignup, setShowSignup] = useState(() =>
+    window.location.hash.includes("access_token="),
+  );
   const [query, setQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
 
@@ -197,7 +199,7 @@ export default function App() {
     setDetail(label);
     setShowReviews(false);
     setShowAddPost(false);
-    setShowAdmin(false);
+    setShowSignup(false);
     setOpenMenu(null);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -207,7 +209,7 @@ export default function App() {
     setShowAddPost(true);
     setDetail(null);
     setShowReviews(false);
-    setShowAdmin(false);
+    setShowSignup(false);
     setOpenMenu(null);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -217,14 +219,14 @@ export default function App() {
     setShowReviews(true);
     setDetail(null);
     setShowAddPost(false);
-    setShowAdmin(false);
+    setShowSignup(false);
     setOpenMenu(null);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function openAdmin() {
-    setShowAdmin(true);
+  function openSignup() {
+    setShowSignup(true);
     setDetail(null);
     setShowReviews(false);
     setShowAddPost(false);
@@ -237,7 +239,7 @@ export default function App() {
     setDetail(null);
     setShowReviews(false);
     setShowAddPost(false);
-    setShowAdmin(false);
+    setShowSignup(false);
     setOpenMenu(null);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -269,11 +271,11 @@ export default function App() {
               ))}
               <span className="hidden h-3 w-px bg-stone-700 sm:inline" />
               <button
-                onClick={openAdmin}
+                onClick={openSignup}
                 className="flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 font-semibold text-stone-950 transition-colors hover:bg-amber-400"
               >
                 <UserPlus size={12} />
-                Admin sign up
+                Sign up
               </button>
             </div>
           </div>
@@ -384,11 +386,11 @@ export default function App() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={openAdmin}
+                onClick={openSignup}
                 className="border-stone-300 text-stone-700 transition-transform hover:scale-105 hover:bg-stone-100"
               >
                 <UserPlus size={15} className="mr-1" />
-                Admin sign up
+                Sign up
               </Button>
               <Button
                 size="sm"
@@ -447,11 +449,11 @@ export default function App() {
               </div>
 
               <button
-                onClick={openAdmin}
+                onClick={openSignup}
                 className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-3 py-2.5 text-sm font-semibold text-amber-300 transition-transform hover:scale-105 hover:bg-stone-800"
               >
                 <UserPlus size={16} />
-                Admin sign up
+                Sign up
               </button>
 
               <button
@@ -518,8 +520,8 @@ export default function App() {
         </div>
       </header>
 
-      {showAdmin ? (
-        <AdminSignUp onBack={goHome} />
+      {showSignup ? (
+        <SignUpPage onBack={goHome} />
       ) : showAddPost ? (
         <AddPostForm onBack={goHome} />
       ) : showReviews ? (
@@ -851,10 +853,10 @@ export default function App() {
                   </li>
                   <li>
                     <button
-                      onClick={openAdmin}
+                      onClick={openSignup}
                       className="transition-colors hover:text-amber-400"
                     >
-                      Admin sign up
+                      Sign up
                     </button>
                   </li>
                 </ul>

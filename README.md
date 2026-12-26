@@ -19,13 +19,20 @@ npm run preview
 ## App functionality and storage
 
 The homepage, responsive navigation, property search, featured listings, and motion effects are
-from the supplied LlamaCoder project. Property submissions, reviews, and admin-access requests
-are implemented as browser-local interactions and saved in that browser's `localStorage`.
-They are not sent to Afoluxhomes, shared with other visitors, or backed up. Admin access is a
-request form only; it does not create an authenticated account. A server/API and authentication
-provider are required for shared listings, public reviews, notifications, or real admin accounts.
+from the supplied LlamaCoder project. Property submissions and reviews are stored in that browser's
+`localStorage`; they are not sent to Afoluxhomes, shared with other visitors, or backed up.
 Uploaded property images and video are saved in browser IndexedDB storage for the current
 device and browser; they are not uploaded to a server.
+
+## Authentication setup
+
+Copy `.env.example` to `.env.local` and set the Supabase project URL and anon key. Enable email
+and phone sign-up in Supabase Auth, configure SMS delivery, and enable Google and Facebook
+providers with their OAuth credentials. Add the deployed site URL to Supabase's allowed redirect
+URLs. Set the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` environment variables in the
+deployment project. The anon key is intended for browser use; never expose a Supabase service-role
+key. Passkeys are not implemented because Supabase Auth in this app is not configured with a
+passkey service.
 
 ## Deployment
 
