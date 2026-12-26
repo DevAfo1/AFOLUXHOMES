@@ -412,15 +412,23 @@ export default function App() {
 
             <button
               className="ml-auto rounded-md p-2 text-stone-700 transition-colors hover:bg-stone-200 lg:hidden"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label="Toggle menu"
+              onClick={() => {
+                setMobileOpen((v) => !v);
+                setOpenMenu(null);
+              }}
+              aria-expanded={mobileOpen}
+              aria-controls={mobileOpen ? "mobile-menu" : undefined}
+              aria-label={mobileOpen ? "Close menu" : "Open menu"}
             >
               {mobileOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
 
           {mobileOpen && (
-            <div className="max-h-[70vh] overflow-y-auto overscroll-contain border-t border-stone-200 bg-white px-4 py-3 lg:hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <div
+              id="mobile-menu"
+              className="max-h-[70vh] overflow-y-auto overscroll-contain border-t border-stone-200 bg-white px-4 py-3 lg:hidden animate-in fade-in slide-in-from-top-2 duration-200"
+            >
               <div className="mb-3 rounded-lg bg-stone-100 p-3">
                 <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-stone-700">
                   <Globe size={13} /> We serve
@@ -462,19 +470,47 @@ export default function App() {
                 Client reviews
               </button>
               {NAV.map((item) => (
-                <div key={item.label} className="mb-1">
-                  <p className="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-stone-400">
+                <div key={item.label} className="mb-1 border-b border-stone-100">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenMenu((current) =>
+                        current === item.label ? null : item.label,
+                      )
+                    }
+                    aria-expanded={openMenu === item.label}
+                    aria-controls={
+                      openMenu === item.label
+                        ? `mobile-${item.label.toLowerCase()}`
+                        : undefined
+                    }
+                    className="flex w-full items-center justify-between rounded-md px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900"
+                  >
                     {item.label}
-                  </p>
-                  {item.children?.map((child) => (
-                    <button
-                      key={child}
-                      onClick={() => openDetail(child)}
-                      className="block w-full rounded-md px-3 py-2 text-left text-sm text-stone-700 transition-colors hover:bg-stone-100"
+                    <ChevronDown
+                      size={16}
+                      className={cn(
+                        "transition-transform duration-200",
+                        openMenu === item.label && "rotate-180",
+                      )}
+                    />
+                  </button>
+                  {openMenu === item.label && item.children && (
+                    <div
+                      id={`mobile-${item.label.toLowerCase()}`}
+                      className="pb-2 pl-2 animate-in fade-in slide-in-from-top-1 duration-200"
                     >
-                      {child}
-                    </button>
-                  ))}
+                      {item.children.map((child) => (
+                        <button
+                          key={child}
+                          onClick={() => openDetail(child)}
+                          className="block w-full rounded-md px-3 py-2 text-left text-sm text-stone-700 transition-colors hover:bg-amber-50 hover:text-amber-700"
+                        >
+                          {child}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
