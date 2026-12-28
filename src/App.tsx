@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X, Phone, Mail, MapPin, Star, ChevronDown, Home, KeyRound, Tag, Users, MessageSquareQuote, ShieldCheck, TrendingUp, Clock, Globe, PlusCircle, UserPlus, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getListingPage, type PropertyListing } from "@/data/listings";
 import ListingDetail from "@/components/ListingDetail";
 import ContactPage from "@/components/ContactPage";
+import BlogPage from "@/components/BlogPage";
+import CommunityPage from "@/components/CommunityPage";
+import NewsletterSignup from "@/components/NewsletterSignup";
 import ReviewsPage from "@/components/ReviewsPage";
 import Reveal from "@/components/Reveal";
 import CountUp from "@/components/CountUp";
@@ -24,6 +27,8 @@ const NAV: MenuItem[] = [
   { label: "Sell", children: ["List your property","Request a valuation","Seller guide","Pricing your home","Photography service","Featured listings","Market reports"] },
   { label: "Agents", children: ["Find an agent","Agent directory","Partner with us","Careers","Become an agent","Agent training"] },
   { label: "Resources", children: ["Buying guide","Renting guide","Selling guide","Neighbourhood guides","Mortgage calculator","Stamp duty estimator","Market trends"] },
+  { label: "Blog" },
+  { label: "Community" },
   { label: "Contact", children: ["Contact us","FAQs","Report a listing","Give feedback","About Afoluxhomes","Our office"] },
 ];
 const REGIONS = ["UAE", "London", "USA", "Abuja", "Lagos"];
@@ -49,7 +54,10 @@ export default function App() {
   const [showAddPost, setShowAddPost] = useState(false);
   const [editingListing, setEditingListing] = useState<PropertyListing | null>(null);
   const [showContact, setShowContact] = useState(false);
+  const [showBlog, setShowBlog] = useState(false);
+  const [showCommunity, setShowCommunity] = useState(false);
   const [contactProperty, setContactProperty] = useState<string | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const [showSignup, setShowSignup] = useState(() => window.location.hash.includes("access_token="));
   const [query, setQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
@@ -60,12 +68,22 @@ export default function App() {
   useEffect(() => { const f = () => setScrolled(window.scrollY > 12); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpenMenu(null); setMobileOpen(false); } }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, []);
   useEffect(() => {
-    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
+    if (!openMenu) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) setOpenMenu(null);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [openMenu]);
+  useEffect(() => {
+    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
     document.title = title;
-  }, [policy, detail, showSignup, showAddPost, showContact, showReviews, notFound]);
+  }, [policy, detail, showSignup, showAddPost, showContact, showBlog, showCommunity, showReviews, notFound]);
 
-  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setContactProperty(null); setShowSignup(false); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
-  function openDetail(label: string) { if (label === "List your property") return openAddPost(); if (label === "Contact us") return openContact(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
+  function openDetail(label: string) { if (label === "List your property") return openAddPost(); if (label === "Contact us") return openContact(); if (label === "Blog") return openBlog(); if (label === "Community" || label === "Community forum") return openCommunity(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openBlog() { reset(); setShowBlog(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openCommunity() { reset(); setShowCommunity(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openAddPost() { reset(); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openEdit(listing: PropertyListing) { reset(); setEditingListing(listing); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openContact(propertyTitle?: string) { reset(); setContactProperty(propertyTitle ?? null); setShowContact(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
@@ -78,7 +96,7 @@ export default function App() {
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#080707] text-stone-200">
       <SiteWatermark /><CookieConsent onOpenCookies={()=>openPolicy("cookies")} />
-      <header className="sticky top-0 z-50">
+      <header ref={headerRef} className="sticky top-0 z-50">
         {/* top strip */}
         <div className="border-b border-amber-400/15 bg-black text-stone-400">
           <div className="mx-auto flex max-w-7xl flex-col items-center gap-1 px-4 py-2 text-xs sm:flex-row sm:justify-between sm:px-6 lg:px-8">
@@ -96,13 +114,18 @@ export default function App() {
         <div className={cn("border-b border-amber-400/15 bg-[#0a0908]/95 backdrop-blur-xl transition-all duration-500", scrolled && "shadow-[0_10px_40px_rgba(0,0,0,.6)]")}>
           <div className={cn("mx-auto flex max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8 transition-all duration-500", scrolled ? "py-2" : "py-3.5")}>
             <Logo onClick={goHome} />
-            <nav aria-label="Primary" className="ml-5 hidden items-center gap-0.5 lg:flex" onMouseLeave={() => setOpenMenu(null)}>
-              {NAV.map((item) => (
+            <nav aria-label="Primary" className="ml-5 hidden items-center gap-0.5 lg:flex">
+              {NAV.map((item) => item.children ? (
                 <button key={item.label} onMouseEnter={() => setOpenMenu(item.label)} onClick={() => setOpenMenu(openMenu === item.label ? null : item.label)} aria-expanded={openMenu === item.label}
                   className={cn("group relative flex items-center gap-1 rounded-full px-3 py-2 text-[12px] font-bold uppercase tracking-[0.1em] transition xl:px-3.5 xl:text-[13px] xl:tracking-[0.14em]", openMenu === item.label ? "text-amber-300" : "text-stone-300 hover:text-amber-200")}>
                   {item.label}
                   <ChevronDown size={14} className={cn("transition-transform duration-300", openMenu === item.label && "rotate-180")} />
                   <span className={cn("absolute inset-x-3.5 -bottom-[13px] h-px bg-gradient-to-r from-transparent via-amber-400 to-transparent transition-opacity", openMenu === item.label ? "opacity-100" : "opacity-0")} />
+                </button>
+              ) : (
+                <button key={item.label} onClick={() => openDetail(item.label)} onMouseEnter={() => setOpenMenu(null)}
+                  className="rounded-full px-3 py-2 text-[12px] font-bold uppercase tracking-[0.1em] text-stone-300 transition hover:text-amber-200 xl:px-3.5 xl:text-[13px] xl:tracking-[0.14em]">
+                  {item.label}
                 </button>
               ))}
             </nav>
@@ -116,7 +139,7 @@ export default function App() {
 
           {/* COMPACT DROPDOWN MENU */}
           {activeItem?.children && (
-            <div className="relative hidden lg:block" onMouseEnter={() => setOpenMenu(activeItem.label)} onMouseLeave={() => setOpenMenu(null)}>
+            <div className="relative hidden lg:block" onMouseEnter={() => setOpenMenu(activeItem.label)}>
               <div key={activeItem.label} className="absolute left-1/2 top-0 z-50 w-[min(660px,calc(100vw-2rem))] -translate-x-1/2 animate-[slidein_.2s_ease_both] overflow-hidden rounded-2xl border border-amber-400/25 bg-[#0c0b09]/98 shadow-[0_24px_60px_rgba(0,0,0,.75)] backdrop-blur-2xl">
                 <div className="pointer-events-none absolute inset-0 opacity-[0.07] bg-[radial-gradient(circle_at_20%_0%,#f5c542,transparent_45%)]" />
                 <div className="relative grid grid-cols-[128px_1fr] gap-4 px-4 py-4">
@@ -150,10 +173,14 @@ export default function App() {
               <button onClick={openAddPost} className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-2 text-xs font-bold text-black"><PlusCircle size={14} /> List a property</button>
               <a href="tel:+2348165485698" className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full border border-stone-700 px-3 py-2 text-xs font-semibold text-stone-200"><Phone size={14} className="text-amber-300" /> Call +234 816 548 5698</a>
               <button onClick={openReviews} className="mb-2 flex w-full items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-2 text-xs font-medium text-stone-200 ring-1 ring-white/10"><Star size={13} className="fill-amber-400 text-amber-400" /> Client reviews</button>
-              {NAV.map((item) => (
+              {NAV.map((item) => item.children ? (
                 <div key={item.label} className="border-b border-white/[0.06]">
                   <button type="button" onClick={() => setOpenMenu((c) => (c === item.label ? null : item.label))} aria-expanded={openMenu === item.label} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-stone-400 hover:text-amber-200">{item.label}<ChevronDown size={14} className={cn("transition-transform", openMenu === item.label && "rotate-180")} /></button>
-                  {openMenu === item.label && item.children && <div className="pb-1.5 pl-1.5 animate-in">{item.children.map((child) => <button key={child} onClick={() => openDetail(child)} className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-stone-300 hover:bg-amber-400/10 hover:text-amber-200">{child}</button>)}</div>}
+                  {openMenu === item.label && <div className="pb-1.5 pl-1.5 animate-in">{item.children.map((child) => <button key={child} onClick={() => openDetail(child)} className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-stone-300 hover:bg-amber-400/10 hover:text-amber-200">{child}</button>)}</div>}
+                </div>
+              ) : (
+                <div key={item.label} className="border-b border-white/[0.06]">
+                  <button type="button" onClick={() => openDetail(item.label)} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-stone-400 hover:text-amber-200">{item.label}</button>
                 </div>
               ))}
             </div>
@@ -170,7 +197,7 @@ export default function App() {
           <p className="mt-3 text-stone-400">The page you’re looking for may have moved. Head back home or talk to a local expert.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3"><Button onClick={goHome}>Back to home</Button><a href="tel:+2348165485698"><Button variant="outline"><Phone size={15} className="mr-2" /> +234 816 548 5698</Button></a></div>
         </main>
-      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showContact ? <ContactPage onBack={goHome} propertyTitle={contactProperty} /> : showAddPost ? <AddPostForm key={editingListing?.id ?? "new"} onBack={goHome} editing={editingListing} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
+      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showContact ? <ContactPage onBack={goHome} propertyTitle={contactProperty} /> : showBlog ? <BlogPage onBack={goHome} onOpenCommunity={openCommunity} /> : showCommunity ? <CommunityPage onBack={goHome} /> : showAddPost ? <AddPostForm key={editingListing?.id ?? "new"} onBack={goHome} editing={editingListing} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
         <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} onContact={(listing) => openContact(listing.title)} onEdit={openEdit} />
       ) : (
         <>
@@ -257,6 +284,7 @@ export default function App() {
       </div>
 
       <footer className="relative z-10 overflow-hidden border-t border-amber-400/15 bg-black text-stone-400">
+        <NewsletterSignup />
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
           <div>
             <Logo onClick={goHome} />
@@ -266,7 +294,7 @@ export default function App() {
           </div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm">{["Houses for sale", "Apartments for rent", "Land & plots", "Commercial"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}</ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Company</p><ul className="space-y-2.5 text-sm">{["About Afoluxhomes", "Our office", "Careers", "FAQs"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}
-            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li></ul></div>
+            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li></ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Contact</p><ul className="space-y-3.5 text-sm">
             <li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li>
             <li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li>
