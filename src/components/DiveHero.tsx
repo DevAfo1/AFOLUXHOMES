@@ -46,9 +46,7 @@ export default function DiveHero() {
   useEffect(() => {
     const root = rootRef.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const coarse = matchMedia("(pointer: coarse)").matches || innerWidth < 768;
     // Start on a whole picture at scale 1, and stay still until the pictures are ready.
-    // Touch screens do not auto zoom, so the page scrolls normally to the property listings.
     const S = { T: 5, speed: 0, drift: 0, ready: false, paused: false, hintGone: false, dragging: false, lastY: 0, lock: "" as "" | "dive" | "page" };
     const sharpTier = (): "u1024" => "u1024";
 
@@ -100,7 +98,7 @@ export default function DiveHero() {
     const reveal = () => {
       if (revealed) return; revealed = true;
       S.ready = true;
-      S.drift = reduced || coarse ? 0 : 0.085;
+      S.drift = reduced ? 0 : 0.085;
       [5, 6, 7, 4].forEach((i) => void ensureSharp(i));
       const w = document.getElementById("dive-loader");
       if (w) { w.style.opacity = "0"; setTimeout(() => w.remove(), 1100); }
@@ -205,7 +203,7 @@ export default function DiveHero() {
 
     // ---- input ----
     function hideHint() { if (!S.hintGone) { S.hintGone = true; document.getElementById("dive-hint")?.classList.add("opacity-0"); } }
-    const push = (v: number) => { if (!S.ready) return; S.speed = Math.max(-3.2, Math.min(3.2, S.speed + v)); if (v !== 0 && !coarse) S.drift = v > 0 ? Math.abs(S.drift) || 0.085 : -(Math.abs(S.drift) || 0.085); hideHint(); };
+    const push = (v: number) => { if (!S.ready) return; S.speed = Math.max(-3.2, Math.min(3.2, S.speed + v)); if (v !== 0) S.drift = v > 0 ? Math.abs(S.drift) || 0.085 : -(Math.abs(S.drift) || 0.085); hideHint(); };
     (window as any).__divePush = (v: number) => push(v);
     // Wheel gesture model: the first continuous scroll gesture inside the hero drives the
     // dive; once it settles, the next downward gesture hands control to the page so visitors
@@ -232,7 +230,35 @@ export default function DiveHero() {
     const onUp = () => { S.dragging = false; root.style.cursor = "grab"; };
     root.style.cursor = "grab";
     root.addEventListener("pointerdown", onDown); root.addEventListener("pointermove", onMove); root.addEventListener("pointerup", onUp); root.addEventListener("pointercancel", onUp);
-    // Touch screens scroll the page naturally. The Next card lets mobile visitors dive on purpose.
+    // Touch: sideways swipe controls the dive. Up and down swipe stays free to scroll the page.
+    let tStartX = 0, tStartY = 0, tLastX = 0, tAxis: "" | "dive" | "scroll" = "";
+    const onTouchStart = (e: TouchEvent) => {
+      if (!S.ready) return;
+      if ((e.target as HTMLElement).closest("button,a,input,select")) { tAxis = "scroll"; return; }
+      tStartX = tLastX = e.touches[0].clientX;
+      tStartY = e.touches[0].clientY;
+      tAxis = "";
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!S.ready || tAxis === "scroll") return;
+      const x = e.touches[0].clientX, y = e.touches[0].clientY;
+      const dxTotal = x - tStartX, dyTotal = y - tStartY;
+      if (!tAxis) {
+        if (Math.max(Math.abs(dxTotal), Math.abs(dyTotal)) < 8) return;
+        tAxis = Math.abs(dxTotal) > Math.abs(dyTotal) ? "dive" : "scroll";
+        if (tAxis === "scroll") return;
+      }
+      e.preventDefault();
+      const dx = x - tLastX;
+      tLastX = x;
+      push(-dx * 0.012);
+      hideHint();
+    };
+    const onTouchEnd = () => { tAxis = ""; };
+    root.addEventListener("touchstart", onTouchStart, { passive: true });
+    root.addEventListener("touchmove", onTouchMove, { passive: false });
+    root.addEventListener("touchend", onTouchEnd);
+    root.addEventListener("touchcancel", onTouchEnd);
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName; if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowDown" || e.key === "PageDown") push(0.9);
@@ -248,6 +274,10 @@ export default function DiveHero() {
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerup", onUp);
       root.removeEventListener("pointercancel", onUp);
+      root.removeEventListener("touchstart", onTouchStart);
+      root.removeEventListener("touchmove", onTouchMove);
+      root.removeEventListener("touchend", onTouchEnd);
+      root.removeEventListener("touchcancel", onTouchEnd);
     };
   }, []);
 
