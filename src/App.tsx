@@ -183,7 +183,7 @@ export default function App() {
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[{ icon: Home, label: t("buyHome"), key: "Houses for sale" }, { icon: KeyRound, label: t("rentHome"), key: "Apartments for rent" }, { icon: Tag, label: t("sellHome"), key: "List your property" }, { icon: Users, label: t("findAgent"), key: "Find an agent" }].map((c, i) => (
                 <Reveal key={c.label} delay={i * 90}><button onClick={() => openDetail(c.key)} className="group flex w-full items-center justify-between gap-3 rounded-3xl border border-amber-400/15 bg-white/[0.03] p-6 text-left transition-all duration-300 hover:-translate-y-1.5 hover:border-amber-400/50 hover:bg-amber-400/[0.06] hover:shadow-[0_24px_60px_rgba(217,164,65,.15)]">
-                  <span className="flex items-center gap-3.5"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-amber-300 text-black transition group-hover:scale-110"><c.icon size={20} /></span><span className="font-semibold text-stone-100">{c.label}</span></span>
+                  <span className="flex items-center gap-3.5"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-amber-300 text-black transition group-hover:scale-110"><c.icon size={20} /></span><span className="font-semibold text-stone-100">{c.label}</span></span>
                   <ArrowUpRight size={18} className="text-stone-300 transition group-hover:text-amber-300" /></button></Reveal>
               ))}
             </div>
@@ -256,7 +256,7 @@ export default function App() {
           <div>
             <Logo onClick={goHome} />
             <p className="mt-4 text-sm leading-6">Nigeria’s trusted real estate partner for buying, renting and selling property.</p>
-            <div className="mt-5"><p className="mb-2 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-amber-400"><Globe size={13} /> We serve</p>
+            <div className="mt-5"><p className="mb-2 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-amber-300"><Globe size={13} /> We serve</p>
             <div className="flex flex-wrap gap-2">{REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full border border-stone-700 px-2.5 py-1 text-xs transition hover:border-amber-400 hover:text-amber-300">{r}</button>)}</div></div>
           </div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm">{
