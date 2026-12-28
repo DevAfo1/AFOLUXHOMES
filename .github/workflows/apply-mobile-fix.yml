@@ -1,0 +1,25 @@
+name: Apply mobile fix
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-mobile-fix.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          set -e
+          echo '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' | base64 -d | gunzip > /tmp/change.patch
+          git apply /tmp/change.patch
+          git config user.name "AfoLux Homes"
+          git config user.email "afoluxhomes@gmail.com"
+          rm -f .github/workflows/apply-mobile-fix.yml
+          git add -A
+          git commit -m "Fix mobile scrolling and stop 3D zoom before dive"
+          git push
