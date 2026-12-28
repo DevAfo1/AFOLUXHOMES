@@ -230,13 +230,17 @@ export default function DiveHero() {
     const onUp = () => { S.dragging = false; root.style.cursor = "grab"; };
     root.style.cursor = "grab";
     root.addEventListener("pointerdown", onDown); root.addEventListener("pointermove", onMove); root.addEventListener("pointerup", onUp); root.addEventListener("pointercancel", onUp);
-    // Touch: sideways swipe controls the dive. Up and down swipe stays free to scroll the page.
-    let tStartX = 0, tStartY = 0, tLastX = 0, tAxis: "" | "dive" | "scroll" = "";
+    // Touch: the first swipe on the hero drives the dive, up or sideways. The next
+    // downward swipe scrolls the page to the property list. Scrolling back to the top
+    // arms the dive again.
+    let tStartX = 0, tStartY = 0, tLastX = 0, tLastY = 0;
+    let tAxis: "" | "dive" | "scroll" = "";
+    let touchScrollMode = false;
     const onTouchStart = (e: TouchEvent) => {
       if (!S.ready) return;
       if ((e.target as HTMLElement).closest("button,a,input,select")) { tAxis = "scroll"; return; }
       tStartX = tLastX = e.touches[0].clientX;
-      tStartY = e.touches[0].clientY;
+      tStartY = tLastY = e.touches[0].clientY;
       tAxis = "";
     };
     const onTouchMove = (e: TouchEvent) => {
@@ -245,20 +249,27 @@ export default function DiveHero() {
       const dxTotal = x - tStartX, dyTotal = y - tStartY;
       if (!tAxis) {
         if (Math.max(Math.abs(dxTotal), Math.abs(dyTotal)) < 8) return;
-        tAxis = Math.abs(dxTotal) > Math.abs(dyTotal) ? "dive" : "scroll";
-        if (tAxis === "scroll") return;
+        const horizontal = Math.abs(dxTotal) > Math.abs(dyTotal);
+        if (!horizontal && touchScrollMode) { tAxis = "scroll"; return; }
+        tAxis = "dive";
       }
       e.preventDefault();
-      const dx = x - tLastX;
-      tLastX = x;
-      push(-dx * 0.012);
+      const dx = x - tLastX, dy = tLastY - y;
+      tLastX = x; tLastY = y;
+      const horizontal = Math.abs(dxTotal) > Math.abs(dyTotal);
+      push(horizontal ? -dx * 0.012 : dy * 0.008);
       hideHint();
     };
-    const onTouchEnd = () => { tAxis = ""; };
+    const onTouchEnd = () => {
+      if (tAxis === "dive") touchScrollMode = true;
+      tAxis = "";
+    };
+    const onPageScroll = () => { if (window.scrollY > 20) touchScrollMode = false; };
     root.addEventListener("touchstart", onTouchStart, { passive: true });
     root.addEventListener("touchmove", onTouchMove, { passive: false });
     root.addEventListener("touchend", onTouchEnd);
     root.addEventListener("touchcancel", onTouchEnd);
+    window.addEventListener("scroll", onPageScroll, { passive: true });
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName; if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowDown" || e.key === "PageDown") push(0.9);
@@ -278,6 +289,7 @@ export default function DiveHero() {
       root.removeEventListener("touchmove", onTouchMove);
       root.removeEventListener("touchend", onTouchEnd);
       root.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("scroll", onPageScroll);
     };
   }, []);
 
