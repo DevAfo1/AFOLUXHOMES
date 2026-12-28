@@ -1,13 +1,12 @@
-import { ArrowLeft, ArrowUpRight, MapPin, MessageCircle, Pencil, Phone } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, MapPin, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   PROPERTY_LISTINGS,
   type ListingPageContent,
   type PropertyListing,
 } from "@/data/listings";
-import { LISTING_EDITS_KEY, readLocalList, readLocalMap, readListingMedia } from "@/lib/utils";
+import { readLocalList, readListingMedia } from "@/lib/utils";
 import Reveal from "@/components/Reveal";
-import PropertyMap from "@/components/PropertyMap";
 import { PhotoWatermark, SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 
@@ -15,28 +14,18 @@ type Props = {
   content: ListingPageContent;
   onBack: () => void;
   onOpenReviews: () => void;
-  onContact: (listing: PropertyListing) => void;
-  onEdit: (listing: PropertyListing) => void;
 };
 
-function whatsappNumber(contact?: string) {
-  let digits = (contact || "+2348165485698").replace(/\D/g, "");
-  if (digits.startsWith("0")) digits = `234${digits.slice(1)}`;
-  return digits || "2348165485698";
-}
-
-export default function ListingDetail({ content, onBack, onOpenReviews, onContact, onEdit }: Props) {
+export default function ListingDetail({ content, onBack, onOpenReviews }: Props) {
   const [submittedListings, setSubmittedListings] = useState<PropertyListing[]>([]);
-  const [editedListings, setEditedListings] = useState<Record<string, PropertyListing>>({});
   const [storageError, setStorageError] = useState("");
   const [listingMedia, setListingMedia] = useState<
-    Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean; videoThumbnail?: string | null }>
+    Record<string, { images: string[]; video: string | null }>
   >({});
 
   useEffect(() => {
     try {
       setSubmittedListings(readLocalList<PropertyListing>("afoluxhomes.properties"));
-      setEditedListings(readLocalMap<PropertyListing>(LISTING_EDITS_KEY));
     } catch (error) {
       setStorageError(
         error instanceof Error ? error.message : "Could not read saved listings.",
@@ -49,7 +38,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
     const createdUrls: string[] = [];
 
     async function loadMedia() {
-      const nextMedia: Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean; videoThumbnail?: string | null }> = {};
+      const nextMedia: Record<string, { images: string[]; video: string | null }> = {};
       for (const listing of submittedListings) {
         if (!listing.mediaId) continue;
         const media = await readListingMedia(listing.mediaId);
@@ -61,9 +50,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
         });
         const video = media.video ? URL.createObjectURL(media.video) : null;
         if (video) createdUrls.push(video);
-        const videoThumbnail = media.videoThumbnail ? URL.createObjectURL(media.videoThumbnail) : null;
-        if (videoThumbnail) createdUrls.push(videoThumbnail);
-        nextMedia[listing.id] = { images, video, imagesWatermarked: media.imagesWatermarked, videoThumbnail };
+        nextMedia[listing.id] = { images, video };
       }
       if (!cancelled) setListingMedia(nextMedia);
     }
@@ -77,12 +64,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
     };
   }, [submittedListings]);
 
-  const allListings = [
-    ...submittedListings,
-    ...PROPERTY_LISTINGS.map((listing) =>
-      editedListings[listing.id] ? { ...listing, ...editedListings[listing.id] } : listing,
-    ),
-  ];
+  const allListings = [...submittedListings, ...PROPERTY_LISTINGS];
   const visibleListings = allListings.filter((listing) => {
     const matchesCategory =
       content.category === "all" ||
@@ -122,7 +104,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
           </h1>
           <p className="mt-4 max-w-2xl text-stone-300">{content.description}</p>
           <p className="mt-3 text-xs text-stone-400">
-            Locally submitted listings are only visible in this browser. Use Edit on any property to change its details.
+            Locally submitted listings are only visible in this browser.
           </p>
           <SubtleWatermark className="right-5 top-5 opacity-60 sm:right-8" />
           <TextWatermark />
@@ -137,118 +119,77 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
         )}
         {visibleListings.length ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleListings.map((listing, index) => {
-              const waLink = `https://wa.me/${whatsappNumber(listing.contact)}?text=${encodeURIComponent(
-                `Hello Afoluxhomes, I want to ask about this property: ${listing.title} (${listing.area})`,
-              )}`;
-              const media = listingMedia[listing.id];
-              const showOverlayWatermark =
-                Boolean(media?.video) || !media?.images.length || media?.imagesWatermarked === false;
-              return (
-                <Reveal key={listing.id} delay={index * 80}>
-                  <article className="group flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-amber-400/15 bg-[#12100c] transition-all duration-500 hover:-translate-y-1 hover:shadow-xl">
-                    <div className="relative h-60 overflow-hidden">
-                      {listingMedia[listing.id]?.video ? (
-                        <video
-                          src={listingMedia[listing.id].video ?? undefined}
-                          poster={listingMedia[listing.id].videoThumbnail ?? undefined}
-                          controls
-                          preload="metadata"
-                          className="h-full w-full bg-black object-cover"
-                        />
-                      ) : listingMedia[listing.id]?.images.length ? (
-                        <img
-                          src={listingMedia[listing.id].images[0]}
-                          alt={listing.title}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        />
-                      ) : (
-                        <img
-                          src={listing.image}
-                          alt={listing.title}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        />
-                      )}
-                      <span className="absolute left-4 top-4 rounded-full bg-black/70 ring-1 ring-amber-300/40 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-300 backdrop-blur">
-                        {listing.tag}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onEdit(listing)}
-                        aria-label={`Edit ${listing.title}`}
-                        className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-amber-300/40 backdrop-blur transition hover:bg-amber-400 hover:text-black"
-                      >
-                        <Pencil size={13} /> Edit
-                      </button>
-                      {showOverlayWatermark && <PhotoWatermark />}
-                    </div>
-                    <div className="flex flex-1 flex-col p-5">
-                      <p className="font-serif text-xl font-bold text-white">
-                        {listing.price}
-                      </p>
-                      <h2 className="mt-1 font-semibold text-stone-100">{listing.title}</h2>
-                      <p className="mt-2 flex items-center gap-1 text-sm text-stone-400">
-                        <MapPin size={14} /> {listing.area}
-                      </p>
-                      {listing.address && (
-                        <p className="mt-1 text-xs leading-5 text-stone-400">{listing.address}</p>
-                      )}
-                      {listing.description && (
-                        <p className="mt-3 text-sm leading-6 text-stone-400">
-                          {listing.description}
-                        </p>
-                      )}
-                      <PropertyMap
-                        address={[listing.address, listing.area, "Nigeria"].filter(Boolean).join(", ")}
-                        title={listing.title}
+            {visibleListings.map((listing, index) => (
+              <Reveal key={listing.id} delay={index * 80}>
+                <article className="group h-full overflow-hidden rounded-[1.4rem] border border-amber-400/15 bg-[#12100c] transition-all duration-500 hover:-translate-y-1 hover:shadow-xl">
+                  <div className="relative h-60 overflow-hidden">
+                    {listingMedia[listing.id]?.video ? (
+                      <video
+                        src={listingMedia[listing.id].video ?? undefined}
+                        controls
+                        preload="metadata"
+                        className="h-full w-full bg-black object-cover"
                       />
-                      {listingMedia[listing.id]?.images.length > 1 && (
-                        <div className="mt-4 grid grid-cols-3 gap-2">
-                          {listingMedia[listing.id].images.slice(1).map((url, imageIndex) => (
-                            <img
-                              key={url}
-                              src={url}
-                              alt={`${listing.title} view ${imageIndex + 2}`}
-                              loading="lazy"
-                              decoding="async"
-                              className="h-20 w-full rounded-lg object-cover ring-1 ring-white/10"
-                            />
-                          ))}
-                        </div>
-                      )}
-                      {listing.beds > 0 && (
-                        <p className="mt-4 border-t border-white/[0.07] pt-4 text-sm text-stone-400">
-                          {listing.beds} beds <span className="mx-2 text-stone-600">|</span>
-                          {listing.baths} baths
-                        </p>
-                      )}
-                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
-                        <button
-                          type="button"
-                          onClick={() => onContact(listing)}
-                          className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black"
-                        >
-                          <Phone size={14} /> Contact about this property
-                          <ArrowUpRight size={13} />
-                        </button>
-                        <a
-                          href={waLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-black transition hover:brightness-95"
-                        >
-                          <MessageCircle size={14} /> WhatsApp
-                        </a>
+                    ) : listingMedia[listing.id]?.images.length ? (
+                      <img
+                        src={listingMedia[listing.id].images[0]}
+                        alt={listing.title}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    ) : (
+                      <img
+                        src={listing.image}
+                        alt={listing.title}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    )}
+                    <span className="absolute left-4 top-4 rounded-full bg-black/70 ring-1 ring-amber-300/40 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-300 backdrop-blur">
+                      {listing.tag}
+                    </span>
+                    <PhotoWatermark />
+                  </div>
+                  <div className="p-5">
+                    <p className="font-serif text-xl font-bold text-white">
+                      {listing.price}
+                    </p>
+                    <h2 className="mt-1 font-semibold text-stone-100">{listing.title}</h2>
+                    <p className="mt-2 flex items-center gap-1 text-sm text-stone-400">
+                      <MapPin size={14} /> {listing.area}
+                    </p>
+                    {listing.description && (
+                      <p className="mt-3 text-sm leading-6 text-stone-400">
+                        {listing.description}
+                      </p>
+                    )}
+                    {listingMedia[listing.id]?.images.length > 1 && (
+                      <div className="mt-4 grid grid-cols-3 gap-2">
+                        {listingMedia[listing.id].images.slice(1).map((url, imageIndex) => (
+                          <img
+                            key={url}
+                            src={url}
+                            alt={`${listing.title} view ${imageIndex + 2}`}
+                            className="h-20 w-full rounded-lg object-cover ring-1 ring-white/10"
+                          />
+                        ))}
                       </div>
-                    </div>
-                  </article>
-                </Reveal>
-              );
-            })}
+                    )}
+                    {listing.beds > 0 && (
+                      <p className="mt-4 border-t border-white/[0.07] pt-4 text-sm text-stone-400">
+                        {listing.beds} beds <span className="mx-2 text-stone-600">|</span>
+                        {listing.baths} baths
+                      </p>
+                    )}
+                    <a
+                      href={`tel:${(listing.contact || "+2348165485698").replace(/[^\d+]/g, "")}`}
+                      className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-amber-300 transition-colors hover:text-amber-100"
+                    >
+                      <Phone size={15} /> Contact about this property
+                      <ArrowUpRight size={14} />
+                    </a>
+                  </div>
+                </article>
+              </Reveal>
+            ))}
           </div>
         ) : (
           <div className="rounded-[1.4rem] border border-dashed border-amber-400/25 bg-white/[0.03] px-6 py-12 text-center">

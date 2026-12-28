@@ -1,13 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, X, Phone, Mail, MapPin, Star, ChevronDown, Home, KeyRound, Tag, Users, MessageSquareQuote, ShieldCheck, TrendingUp, Clock, Globe, PlusCircle, UserPlus, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { getListingPage, type PropertyListing } from "@/data/listings";
+import { getListingPage } from "@/data/listings";
 import ListingDetail from "@/components/ListingDetail";
-import ContactPage from "@/components/ContactPage";
-import BlogPage from "@/components/BlogPage";
-import CommunityPage from "@/components/CommunityPage";
-import NewsletterSignup from "@/components/NewsletterSignup";
 import ReviewsPage from "@/components/ReviewsPage";
 import Reveal from "@/components/Reveal";
 import CountUp from "@/components/CountUp";
@@ -27,15 +23,13 @@ const NAV: MenuItem[] = [
   { label: "Sell", children: ["List your property","Request a valuation","Seller guide","Pricing your home","Photography service","Featured listings","Market reports"] },
   { label: "Agents", children: ["Find an agent","Agent directory","Partner with us","Careers","Become an agent","Agent training"] },
   { label: "Resources", children: ["Buying guide","Renting guide","Selling guide","Neighbourhood guides","Mortgage calculator","Stamp duty estimator","Market trends"] },
-  { label: "Blog" },
-  { label: "Community" },
   { label: "Contact", children: ["Contact us","FAQs","Report a listing","Give feedback","About Afoluxhomes","Our office"] },
 ];
 const REGIONS = ["UAE", "London", "USA", "Abuja", "Lagos"];
 const FEATURED = [
-  { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "₦95,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60", tag: "For Sale" },
-  { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "₦2,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60", tag: "For Rent" },
-  { id: "f3", title: "3-Bedroom Bungalow with Garden", area: "Akobo, Ibadan", price: "₦48,500,000", beds: 3, baths: 3, image: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=60", tag: "New" },
+  { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "₦95,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80", tag: "For Sale" },
+  { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "₦2,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80", tag: "For Rent" },
+  { id: "f3", title: "3-Bedroom Bungalow with Garden", area: "Akobo, Ibadan", price: "₦48,500,000", beds: 3, baths: 3, image: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=900&q=80", tag: "New" },
 ];
 const STATS_RAW = [
   { icon: Home, key: "listingsLive", to: 1240, suffix: "+" },
@@ -52,12 +46,6 @@ export default function App() {
   const [detail, setDetail] = useState<string | null>(null);
   const [showReviews, setShowReviews] = useState(false);
   const [showAddPost, setShowAddPost] = useState(false);
-  const [editingListing, setEditingListing] = useState<PropertyListing | null>(null);
-  const [showContact, setShowContact] = useState(false);
-  const [showBlog, setShowBlog] = useState(false);
-  const [showCommunity, setShowCommunity] = useState(false);
-  const [contactProperty, setContactProperty] = useState<string | null>(null);
-  const headerRef = useRef<HTMLElement>(null);
   const [showSignup, setShowSignup] = useState(() => window.location.hash.includes("access_token="));
   const [query, setQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
@@ -68,25 +56,13 @@ export default function App() {
   useEffect(() => { const f = () => setScrolled(window.scrollY > 12); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpenMenu(null); setMobileOpen(false); } }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, []);
   useEffect(() => {
-    if (!openMenu) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (headerRef.current && !headerRef.current.contains(event.target as Node)) setOpenMenu(null);
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [openMenu]);
-  useEffect(() => {
-    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
+    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
     document.title = title;
-  }, [policy, detail, showSignup, showAddPost, showContact, showBlog, showCommunity, showReviews, notFound]);
+  }, [policy, detail, showSignup, showAddPost, showReviews, notFound]);
 
-  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
-  function openDetail(label: string) { if (label === "List your property") return openAddPost(); if (label === "Contact us") return openContact(); if (label === "Blog") return openBlog(); if (label === "Community" || label === "Community forum") return openCommunity(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
-  function openBlog() { reset(); setShowBlog(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
-  function openCommunity() { reset(); setShowCommunity(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setShowSignup(false); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
+  function openDetail(label: string) { if (label === "List your property") return openAddPost(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openAddPost() { reset(); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
-  function openEdit(listing: PropertyListing) { reset(); setEditingListing(listing); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
-  function openContact(propertyTitle?: string) { reset(); setContactProperty(propertyTitle ?? null); setShowContact(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openReviews() { reset(); setShowReviews(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openSignup() { reset(); setShowSignup(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function goHome() { reset(); if (window.location.pathname !== "/") window.history.pushState({}, "", "/"); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
@@ -96,7 +72,7 @@ export default function App() {
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#080707] text-stone-200">
       <SiteWatermark /><CookieConsent onOpenCookies={()=>openPolicy("cookies")} />
-      <header ref={headerRef} className="sticky top-0 z-50">
+      <header className="sticky top-0 z-50">
         {/* top strip */}
         <div className="border-b border-amber-400/15 bg-black text-stone-400">
           <div className="mx-auto flex max-w-7xl flex-col items-center gap-1 px-4 py-2 text-xs sm:flex-row sm:justify-between sm:px-6 lg:px-8">
@@ -114,18 +90,13 @@ export default function App() {
         <div className={cn("border-b border-amber-400/15 bg-[#0a0908]/95 backdrop-blur-xl transition-all duration-500", scrolled && "shadow-[0_10px_40px_rgba(0,0,0,.6)]")}>
           <div className={cn("mx-auto flex max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8 transition-all duration-500", scrolled ? "py-2" : "py-3.5")}>
             <Logo onClick={goHome} />
-            <nav aria-label="Primary" className="ml-5 hidden items-center gap-0.5 lg:flex">
-              {NAV.map((item) => item.children ? (
+            <nav aria-label="Primary" className="ml-5 hidden items-center gap-0.5 lg:flex" onMouseLeave={() => setOpenMenu(null)}>
+              {NAV.map((item) => (
                 <button key={item.label} onMouseEnter={() => setOpenMenu(item.label)} onClick={() => setOpenMenu(openMenu === item.label ? null : item.label)} aria-expanded={openMenu === item.label}
                   className={cn("group relative flex items-center gap-1 rounded-full px-3 py-2 text-[12px] font-bold uppercase tracking-[0.1em] transition xl:px-3.5 xl:text-[13px] xl:tracking-[0.14em]", openMenu === item.label ? "text-amber-300" : "text-stone-300 hover:text-amber-200")}>
                   {item.label}
                   <ChevronDown size={14} className={cn("transition-transform duration-300", openMenu === item.label && "rotate-180")} />
                   <span className={cn("absolute inset-x-3.5 -bottom-[13px] h-px bg-gradient-to-r from-transparent via-amber-400 to-transparent transition-opacity", openMenu === item.label ? "opacity-100" : "opacity-0")} />
-                </button>
-              ) : (
-                <button key={item.label} onClick={() => openDetail(item.label)} onMouseEnter={() => setOpenMenu(null)}
-                  className="rounded-full px-3 py-2 text-[12px] font-bold uppercase tracking-[0.1em] text-stone-300 transition hover:text-amber-200 xl:px-3.5 xl:text-[13px] xl:tracking-[0.14em]">
-                  {item.label}
                 </button>
               ))}
             </nav>
@@ -137,24 +108,25 @@ export default function App() {
             <button className="ml-auto rounded-full border border-amber-400/30 p-2.5 text-amber-200 transition hover:bg-white/5 lg:hidden" onClick={() => { setMobileOpen((v) => !v); setOpenMenu(null); }} aria-expanded={mobileOpen} aria-controls={mobileOpen ? "mobile-menu" : undefined} aria-label={mobileOpen ? "Close menu" : "Open menu"}>{mobileOpen ? <X size={22} /> : <Menu size={22} />}</button>
           </div>
 
-          {/* COMPACT DROPDOWN MENU */}
+          {/* SLEEK FULL-WIDTH MEGA MENU */}
           {activeItem?.children && (
-            <div className="relative hidden lg:block" onMouseEnter={() => setOpenMenu(activeItem.label)}>
-              <div key={activeItem.label} className="absolute left-1/2 top-0 z-50 w-[min(660px,calc(100vw-2rem))] -translate-x-1/2 animate-[slidein_.2s_ease_both] overflow-hidden rounded-2xl border border-amber-400/25 bg-[#0c0b09]/98 shadow-[0_24px_60px_rgba(0,0,0,.75)] backdrop-blur-2xl">
+            <div className="relative hidden lg:block" onMouseEnter={() => setOpenMenu(activeItem.label)} onMouseLeave={() => setOpenMenu(null)}>
+              <div key={activeItem.label} className="absolute inset-x-0 top-0 z-50 animate-[slidein_.25s_ease_both] border-b border-amber-400/20 bg-[#0c0b09]/98 shadow-[0_40px_80px_rgba(0,0,0,.7)] backdrop-blur-2xl">
                 <div className="pointer-events-none absolute inset-0 opacity-[0.07] bg-[radial-gradient(circle_at_20%_0%,#f5c542,transparent_45%)]" />
-                <div className="relative grid grid-cols-[128px_1fr] gap-4 px-4 py-4">
+                <div className="relative mx-auto grid max-w-7xl grid-cols-[260px_1fr] gap-10 px-6 py-8 lg:px-8">
                   <div>
-                    <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-amber-500">Afoluxhomes</p>
-                    <p className="mt-1 font-serif text-xl font-bold capitalize text-white">{activeItem.label}</p>
-                    <p className="mt-1.5 text-[11px] leading-4 text-stone-400">Verified listings and local experts across Ibadan.</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.34em] text-amber-500">Afoluxhomes</p>
+                    <p className="mt-2 font-serif text-3xl font-bold capitalize text-white">{activeItem.label}</p>
+                    <p className="mt-2 text-sm leading-6 text-stone-400">Verified listings and local experts across Ibadan — and beyond.</p>
+                    <img src="/logo/afolux-logo.jpg" alt="AFOLUXHOMES logo" className="mt-5 h-24 w-24 rounded-2xl object-cover ring-1 ring-amber-400/40" />
                     {(activeItem.label === "Buy" || activeItem.label === "Rent" || activeItem.label === "Sell") && (
-                      <button onClick={openAddPost} className="mt-3 flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-2.5 py-1.5 text-[11px] font-bold text-black transition hover:brightness-110"><PlusCircle size={13} /> List a property</button>
+                      <button onClick={openAddPost} className="mt-5 flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-2.5 text-sm font-bold text-black transition hover:brightness-110"><PlusCircle size={15} /> List a property</button>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 xl:grid-cols-3">
+                  <div className="grid grid-cols-3 gap-x-6 gap-y-1 xl:grid-cols-4">
                     {activeItem.children.map((child, idx) => (
-                      <button key={child} onClick={() => openDetail(child)} style={{ animationDelay: `${idx * 18}ms` }} className="group flex items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12px] font-medium leading-4 text-stone-300 transition animate-[wordin_.25s_ease_both] hover:bg-amber-400/10 hover:text-amber-200">
-                        {child}<ArrowUpRight size={12} className="shrink-0 text-amber-400 opacity-0 transition group-hover:opacity-100" />
+                      <button key={child} onClick={() => openDetail(child)} style={{ animationDelay: `${idx * 28}ms` }} className="group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-300 transition animate-[wordin_.35s_ease_both] hover:bg-amber-400/10 hover:text-amber-200">
+                        {child}<ArrowUpRight size={14} className="shrink-0 text-amber-400 opacity-0 transition group-hover:opacity-100" />
                       </button>
                     ))}
                   </div>
@@ -164,23 +136,19 @@ export default function App() {
           )}
 
           {mobileOpen && (
-            <div id="mobile-menu" className="max-h-[62vh] overflow-y-auto overscroll-contain border-t border-amber-400/15 bg-[#0c0b09] px-3 py-2.5 lg:hidden animate-in">
-              <div className="mb-2 rounded-xl border border-amber-400/20 bg-white/[0.03] p-2">
-                <p className="mb-1.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-amber-300"><Globe size={12} /> We serve</p>
-                <div className="flex flex-wrap gap-1.5">{REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full border border-stone-700 px-2.5 py-0.5 text-xs text-stone-300 hover:border-amber-400 hover:text-amber-300">{r}</button>)}</div>
+            <div id="mobile-menu" className="max-h-[74vh] overflow-y-auto overscroll-contain border-t border-amber-400/15 bg-[#0c0b09] px-4 py-4 lg:hidden animate-in">
+              <div className="mb-3 rounded-2xl border border-amber-400/20 bg-white/[0.03] p-3">
+                <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-amber-300"><Globe size={13} /> We serve</p>
+                <div className="flex flex-wrap gap-2">{REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full border border-stone-700 px-3 py-1 text-sm text-stone-300 hover:border-amber-400 hover:text-amber-300">{r}</button>)}</div>
               </div>
-              <button onClick={openSignup} className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-stone-800 px-3 py-2 text-xs font-bold text-amber-200 ring-1 ring-amber-400/30"><UserPlus size={14} /> Sign up</button>
-              <button onClick={openAddPost} className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-2 text-xs font-bold text-black"><PlusCircle size={14} /> List a property</button>
-              <a href="tel:+2348165485698" className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full border border-stone-700 px-3 py-2 text-xs font-semibold text-stone-200"><Phone size={14} className="text-amber-300" /> Call +234 816 548 5698</a>
-              <button onClick={openReviews} className="mb-2 flex w-full items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-2 text-xs font-medium text-stone-200 ring-1 ring-white/10"><Star size={13} className="fill-amber-400 text-amber-400" /> Client reviews</button>
-              {NAV.map((item) => item.children ? (
-                <div key={item.label} className="border-b border-white/[0.06]">
-                  <button type="button" onClick={() => setOpenMenu((c) => (c === item.label ? null : item.label))} aria-expanded={openMenu === item.label} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-stone-400 hover:text-amber-200">{item.label}<ChevronDown size={14} className={cn("transition-transform", openMenu === item.label && "rotate-180")} /></button>
-                  {openMenu === item.label && <div className="pb-1.5 pl-1.5 animate-in">{item.children.map((child) => <button key={child} onClick={() => openDetail(child)} className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-stone-300 hover:bg-amber-400/10 hover:text-amber-200">{child}</button>)}</div>}
-                </div>
-              ) : (
-                <div key={item.label} className="border-b border-white/[0.06]">
-                  <button type="button" onClick={() => openDetail(item.label)} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-stone-400 hover:text-amber-200">{item.label}</button>
+              <button onClick={openSignup} className="mb-2 flex w-full items-center justify-center gap-2 rounded-full bg-stone-800 px-3 py-3 text-sm font-bold text-amber-200 ring-1 ring-amber-400/30"><UserPlus size={16} /> Sign up</button>
+              <button onClick={openAddPost} className="mb-2 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-3 text-sm font-bold text-black"><PlusCircle size={16} /> List a property</button>
+              <a href="tel:+2348165485698" className="mb-2 flex w-full items-center justify-center gap-2 rounded-full border border-stone-700 px-3 py-3 text-sm font-semibold text-stone-200"><Phone size={16} className="text-amber-300" /> Call +234 816 548 5698</a>
+              <button onClick={openReviews} className="mb-3 flex w-full items-center gap-2 rounded-full bg-white/[0.04] px-3 py-3 text-sm font-medium text-stone-200 ring-1 ring-white/10"><Star size={15} className="fill-amber-400 text-amber-400" /> Client reviews</button>
+              {NAV.map((item) => (
+                <div key={item.label} className="mb-1 border-b border-white/[0.06]">
+                  <button type="button" onClick={() => setOpenMenu((c) => (c === item.label ? null : item.label))} aria-expanded={openMenu === item.label} className="flex w-full items-center justify-between rounded-md px-3 py-3 text-left text-xs font-bold uppercase tracking-[0.18em] text-stone-400 hover:text-amber-200">{item.label}<ChevronDown size={16} className={cn("transition-transform", openMenu === item.label && "rotate-180")} /></button>
+                  {openMenu === item.label && item.children && <div className="pb-2 pl-2 animate-in">{item.children.map((child) => <button key={child} onClick={() => openDetail(child)} className="block w-full rounded-md px-3 py-2 text-left text-sm text-stone-300 hover:bg-amber-400/10 hover:text-amber-200">{child}</button>)}</div>}
                 </div>
               ))}
             </div>
@@ -197,11 +165,11 @@ export default function App() {
           <p className="mt-3 text-stone-400">The page you’re looking for may have moved. Head back home or talk to a local expert.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3"><Button onClick={goHome}>Back to home</Button><a href="tel:+2348165485698"><Button variant="outline"><Phone size={15} className="mr-2" /> +234 816 548 5698</Button></a></div>
         </main>
-      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showContact ? <ContactPage onBack={goHome} propertyTitle={contactProperty} /> : showBlog ? <BlogPage onBack={goHome} onOpenCommunity={openCommunity} /> : showCommunity ? <CommunityPage onBack={goHome} /> : showAddPost ? <AddPostForm key={editingListing?.id ?? "new"} onBack={goHome} editing={editingListing} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
-        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} onContact={(listing) => openContact(listing.title)} onEdit={openEdit} />
+      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showAddPost ? <AddPostForm onBack={goHome} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
+        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} />
       ) : (
         <>
-          <DiveHero />
+          <DiveHero onList={openAddPost} />
           <section id="dive-search" aria-label={t("search")} className="border-b border-amber-400/15 bg-[#080707] px-4 py-6 sm:px-6 lg:px-8">
             <form onSubmit={(e) => { e.preventDefault(); openDetail(query.trim() || "Houses for sale"); }} className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-amber-300/30 bg-black/60 p-2 backdrop-blur focus-within:border-amber-300/70">
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPh")} aria-label={t("search")} className="w-full min-w-0 bg-transparent px-3 text-sm text-white placeholder:text-stone-300 outline-none" />
@@ -259,7 +227,7 @@ export default function App() {
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {["Bodija", "Jericho GRA", "Akobo", "Oluyole Estate"].map((a, i) => (
                 <Reveal key={a} delay={i * 100}><button onClick={() => openDetail(a)} className="group relative h-60 w-full overflow-hidden rounded-[1.6rem] border border-amber-400/15 text-left transition-all duration-500 hover:-translate-y-1.5 hover:border-amber-400/50 hover:shadow-[0_26px_60px_rgba(0,0,0,.6)]">
-                  <img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=600&q=60" alt={`${a} neighbourhood, Ibadan`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
+                  <img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=800&q=80" alt={`${a} neighbourhood, Ibadan`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" /><PhotoWatermark />
                   <span className="absolute bottom-5 left-5 z-30 flex items-center gap-2 font-serif text-xl font-bold text-white">{a}<ArrowUpRight size={17} className="text-amber-300 opacity-0 transition group-hover:opacity-100" /></span>
                 </button></Reveal>
@@ -284,7 +252,6 @@ export default function App() {
       </div>
 
       <footer className="relative z-10 overflow-hidden border-t border-amber-400/15 bg-black text-stone-400">
-        <NewsletterSignup />
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
           <div>
             <Logo onClick={goHome} />
@@ -294,7 +261,7 @@ export default function App() {
           </div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm">{["Houses for sale", "Apartments for rent", "Land & plots", "Commercial"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}</ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Company</p><ul className="space-y-2.5 text-sm">{["About Afoluxhomes", "Our office", "Careers", "FAQs"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}
-            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li></ul></div>
+            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li></ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Contact</p><ul className="space-y-3.5 text-sm">
             <li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li>
             <li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li>

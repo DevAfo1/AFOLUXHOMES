@@ -5,11 +5,6 @@ export function readLocalList<T>(key: string): T[] {
   try { const raw = localStorage.getItem(key); if (!raw) return []; const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch { return []; }
 }
 export function writeLocalList<T>(key: string, value: T[]) { localStorage.setItem(key, JSON.stringify(value)); }
-export const LISTING_EDITS_KEY = "afoluxhomes.listingEdits";
-export function readLocalMap<T>(key: string): Record<string, T> {
-  try { const raw = localStorage.getItem(key); if (!raw) return {}; const p = JSON.parse(raw); return p && typeof p === "object" && !Array.isArray(p) ? p : {}; } catch { return {}; }
-}
-export function writeLocalMap<T>(key: string, value: Record<string, T>) { localStorage.setItem(key, JSON.stringify(value)); }
 const DB = "afoluxhomes-media"; const STORE = "media";
 function openDB(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
@@ -27,11 +22,11 @@ export async function watermarkImageFile(file: File): Promise<File> {
     canvas.width = bmp.width; canvas.height = bmp.height;
     const ctx = canvas.getContext("2d")!;
     ctx.drawImage(bmp, 0, 0);
-    const mw = Math.round(canvas.width * 0.16);
+    const mw = Math.round(canvas.width * 0.34);
     const mh = Math.round(mw * (mark.height / mark.width));
     const x = canvas.width - mw - Math.round(canvas.width * 0.03);
     const y = canvas.height - mh - Math.round(canvas.height * 0.03);
-    ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 8;
+    ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 10;
     // transparent gold logo only — NO backing plate/background burned into the photo
     ctx.drawImage(mark, x, y, mw, mh); ctx.restore();
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.88));
@@ -75,78 +70,19 @@ async function buildLogoMark(): Promise<HTMLCanvasElement> {
   }
   octx.putImageData(od, 0, 0); return out;
 }
-export type ListingMediaData = {
-  images: File[];
-  video: File | null;
-  imagesWatermarked?: boolean;
-  videoThumbnail?: File | null;
-};
-
-export async function writeListingMedia(id: string, media: ListingMediaData) {
+export async function writeListingMedia(id: string, media: { images: File[]; video: File | null }) {
+  const imgs: File[] = [];
+  for (const f of media.images) imgs.push(f.type.startsWith("image/") ? await watermarkImageFile(f) : f);
   const db = await openDB();
   return new Promise<void>((res, rej) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put({
-      images: media.images,
-      video: media.video,
-      videoThumbnail: media.videoThumbnail ?? null,
-      imagesWatermarked: media.imagesWatermarked ?? media.images.length > 0,
-    }, id);
-    tx.oncomplete = () => res();
-    tx.onerror = () => rej(tx.error);
+    const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put({ images: imgs, video: media.video }, id);
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
   });
 }
-
-export async function readListingMedia(id: string): Promise<ListingMediaData | null> {
+export async function readListingMedia(id: string): Promise<{ images: File[]; video: File | null } | null> {
   const db = await openDB();
   return new Promise((res, rej) => {
     const req = db.transaction(STORE).objectStore(STORE).get(id);
-    req.onsuccess = () => {
-      const data = req.result as ListingMediaData | undefined;
-      res(data ? { ...data, videoThumbnail: data.videoThumbnail ?? null } : null);
-    };
-    req.onerror = () => rej(req.error);
-  });
-}
-
-/** Capture a small picture from the video so the listing card has a thumbnail. */
-export async function captureVideoThumbnail(file: File): Promise<File | null> {
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    let settled = false;
-    const finish = (result: File | null) => {
-      if (settled) return;
-      settled = true;
-      URL.revokeObjectURL(url);
-      video.removeAttribute("src");
-      resolve(result);
-    };
-    const draw = () => {
-      try {
-        const width = video.videoWidth || 640;
-        const height = video.videoHeight || 360;
-        const scale = Math.min(1, 640 / width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
-        canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
-          finish(blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + "-thumb.jpg", { type: "image/jpeg" }) : null);
-        }, "image/jpeg", 0.82);
-      } catch {
-        finish(null);
-      }
-    };
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "metadata";
-    video.onloadeddata = () => {
-      try { video.currentTime = Math.min(0.4, (video.duration || 1) * 0.05); } catch { draw(); }
-    };
-    video.onseeked = draw;
-    video.onerror = () => finish(null);
-    video.src = url;
-    setTimeout(() => finish(null), 5000);
+    req.onsuccess = () => res(req.result ?? null); req.onerror = () => rej(req.error);
   });
 }
