@@ -17,6 +17,7 @@ type Props = {
   onOpenReviews: () => void;
   onContact: (listing: PropertyListing) => void;
   onEdit: (listing: PropertyListing) => void;
+  isAdmin?: boolean;
 };
 
 function whatsappNumber(contact?: string) {
@@ -25,7 +26,7 @@ function whatsappNumber(contact?: string) {
   return digits || "2348165485698";
 }
 
-export default function ListingDetail({ content, onBack, onOpenReviews, onContact, onEdit }: Props) {
+export default function ListingDetail({ content, onBack, onOpenReviews, onContact, onEdit, isAdmin = false }: Props) {
   const [submittedListings, setSubmittedListings] = useState<PropertyListing[]>([]);
   const [editedListings, setEditedListings] = useState<Record<string, PropertyListing>>({});
   const [storageError, setStorageError] = useState("");
@@ -121,9 +122,11 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
             {content.title}
           </h1>
           <p className="mt-4 max-w-2xl text-stone-300">{content.description}</p>
-          <p className="mt-3 text-xs text-stone-400">
-            Locally submitted listings are only visible in this browser. Use Edit on any property to change its details.
-          </p>
+          {isAdmin && (
+            <p className="mt-3 text-xs text-stone-400">
+              Locally submitted listings are only visible in this browser. Use Edit on any property to change its details.
+            </p>
+          )}
           <SubtleWatermark className="right-5 top-5 opacity-60 sm:right-8" />
           <TextWatermark />
         </div>
@@ -176,14 +179,16 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                       <span className="absolute left-4 top-4 rounded-full bg-black/70 ring-1 ring-amber-300/40 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-300 backdrop-blur">
                         {listing.tag}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onEdit(listing)}
-                        aria-label={`Edit ${listing.title}`}
-                        className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-amber-300/40 backdrop-blur transition hover:bg-amber-400 hover:text-black"
-                      >
-                        <Pencil size={13} /> Edit
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(listing)}
+                          aria-label={`Edit ${listing.title}`}
+                          className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-amber-300/40 backdrop-blur transition hover:bg-amber-400 hover:text-black"
+                        >
+                          <Pencil size={13} /> Edit
+                        </button>
+                      )}
                       {showOverlayWatermark && <PhotoWatermark />}
                     </div>
                     <div className="flex flex-1 flex-col p-5">

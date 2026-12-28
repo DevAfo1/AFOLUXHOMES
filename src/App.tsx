@@ -15,6 +15,8 @@ import DiveHero from "@/components/DiveHero";
 import { useLang, LanguageSwitcher } from "@/lib/i18n";
 import AddPostForm from "@/components/AddPostForm";
 import SignUpPage from "@/components/SignUpPage";
+import AdminPage from "@/components/AdminPage";
+import { isAdminEmail } from "@/lib/admin";
 import PolicyPage from "@/components/PolicyPage";
 import CookieConsent from "@/components/CookieConsent";
 import Marquee from "@/components/Marquee";
@@ -59,6 +61,9 @@ export default function App() {
   const [contactProperty, setContactProperty] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const [showSignup, setShowSignup] = useState(() => window.location.hash.includes("access_token="));
+  const [showAdmin, setShowAdmin] = useState(() => window.location.hash === "#admin");
+  const [adminNotice, setAdminNotice] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [query, setQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const [policy, setPolicy] = useState<null|"privacy"|"terms"|"cookies"|"refund"|"dmca">(null);
@@ -66,6 +71,24 @@ export default function App() {
   const [notFound, setNotFound] = useState(() => ["/404", "/not-found"].includes(window.location.pathname));
 
   useEffect(() => { const f = () => setScrolled(window.scrollY > 12); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
+  useEffect(() => {
+    let active = true;
+    let subscription: { unsubscribe: () => void } | undefined;
+    (async () => {
+      try {
+        const { supabase } = await import("@/lib/supabaseClient.js");
+        const { data } = await supabase.auth.getSession();
+        if (active) setIsAdmin(isAdminEmail(data.session?.user?.email));
+        const listener = supabase.auth.onAuthStateChange((_event, session) => {
+          if (active) setIsAdmin(isAdminEmail(session?.user?.email));
+        });
+        subscription = listener.data.subscription;
+      } catch {
+        if (active) setIsAdmin(false);
+      }
+    })();
+    return () => { active = false; subscription?.unsubscribe(); };
+  }, []);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpenMenu(null); setMobileOpen(false); } }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, []);
   useEffect(() => {
     if (!openMenu) return;
@@ -76,16 +99,18 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [openMenu]);
   useEffect(() => {
-    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
+    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAdmin ? "Admin sign in | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
     document.title = title;
-  }, [policy, detail, showSignup, showAddPost, showContact, showBlog, showCommunity, showReviews, notFound]);
+  }, [policy, detail, showSignup, showAdmin, showAddPost, showContact, showBlog, showCommunity, showReviews, notFound]);
 
-  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
+  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setShowAdmin(false); setAdminNotice(""); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
   function openDetail(label: string) { if (label === "List your property") return openAddPost(); if (label === "Contact us") return openContact(); if (label === "Blog") return openBlog(); if (label === "Community" || label === "Community forum") return openCommunity(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openBlog() { reset(); setShowBlog(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openCommunity() { reset(); setShowCommunity(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
-  function openAddPost() { reset(); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
-  function openEdit(listing: PropertyListing) { reset(); setEditingListing(listing); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openAdmin(notice = "") { reset(); setAdminNotice(notice); setShowAdmin(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openAddPost() { if (!isAdmin) return openAdmin("Admin sign-in is required to list or edit a property."); reset(); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openEdit(listing: PropertyListing) { if (!isAdmin) return openAdmin("Admin sign-in is required to list or edit a property."); reset(); setEditingListing(listing); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openListAfterAdmin() { reset(); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openContact(propertyTitle?: string) { reset(); setContactProperty(propertyTitle ?? null); setShowContact(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openReviews() { reset(); setShowReviews(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openSignup() { reset(); setShowSignup(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
@@ -197,8 +222,8 @@ export default function App() {
           <p className="mt-3 text-stone-400">The page you’re looking for may have moved. Head back home or talk to a local expert.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3"><Button onClick={goHome}>Back to home</Button><a href="tel:+2348165485698"><Button variant="outline"><Phone size={15} className="mr-2" /> +234 816 548 5698</Button></a></div>
         </main>
-      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showContact ? <ContactPage onBack={goHome} propertyTitle={contactProperty} /> : showBlog ? <BlogPage onBack={goHome} onOpenCommunity={openCommunity} /> : showCommunity ? <CommunityPage onBack={goHome} /> : showAddPost ? <AddPostForm key={editingListing?.id ?? "new"} onBack={goHome} editing={editingListing} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
-        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} onContact={(listing) => openContact(listing.title)} onEdit={openEdit} />
+      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showContact ? <ContactPage onBack={goHome} propertyTitle={contactProperty} /> : showBlog ? <BlogPage onBack={goHome} onOpenCommunity={openCommunity} /> : showCommunity ? <CommunityPage onBack={goHome} /> : showAdmin ? <AdminPage onBack={goHome} onOpenList={openListAfterAdmin} onAdminChange={setIsAdmin} notice={adminNotice} /> : showAddPost ? <AddPostForm key={editingListing?.id ?? "new"} onBack={goHome} editing={editingListing} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
+        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} onContact={(listing) => openContact(listing.title)} onEdit={openEdit} isAdmin={isAdmin} />
       ) : (
         <>
           <DiveHero />
@@ -294,7 +319,7 @@ export default function App() {
           </div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm">{["Houses for sale", "Apartments for rent", "Land & plots", "Commercial"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}</ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Company</p><ul className="space-y-2.5 text-sm">{["About Afoluxhomes", "Our office", "Careers", "FAQs"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}
-            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li></ul></div>
+            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li><li><button onClick={() => openAdmin()} className="transition hover:text-amber-300">Admin</button></li></ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Contact</p><ul className="space-y-3.5 text-sm">
             <li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li>
             <li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li>
