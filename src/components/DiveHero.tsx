@@ -3,14 +3,16 @@ import { DIVE } from "@/data/diveImages";
 import { useLang } from "@/lib/i18n";
 import { SubtleWatermark } from "./Logo";
 import { ArrowUpRight } from "lucide-react";
+
 const N = DIVE.length;
 const wrap = (i: number) => ((i % N) + N) % N;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const chapterOf = (i: number) => (i < 17 ? 0 : i < 21 ? 1 : i < 28 ? 2 : 3);
+
 /**
  * Seamless infinite dive (AERIS spec maths), rendered as three stacked
- * square layers: picture k centred and enlarged by 2^f, k+1 over its middle
+ * square layers — picture k centred and enlarged by 2^f, k+1 over its middle
  * at half size, k+2 at a quarter. Because each picture's middle IS the next,
  * any soft edge blend is invisible: no cuts, no cross-fades, wraps forever.
  * (DOM layers instead of WebGL textures: identical visual result, cannot
@@ -33,31 +35,42 @@ export default function DiveHero({ onList }: { onList: () => void }) {
   const chapters = [[t("ch1"), t("ch1a"), t("ch1b")], [t("ch2"), t("ch2a"), t("ch2b")], [t("ch3"), t("ch3a"), t("ch3b")], [t("ch4"), t("ch4a"), t("ch4b")]];
   const chRef = useRef(chapters); chRef.current = chapters;
   const curCh = useRef(0);
+
   useEffect(() => {
     const cc = chRef.current[curCh.current];
     if (labelRef.current) labelRef.current.textContent = cc[0];
     if (l1Ref.current) l1Ref.current.textContent = cc[1];
     if (l2Ref.current) l2Ref.current.textContent = cc[2];
   }, [t]);
+
   useEffect(() => {
     const root = rootRef.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const S = { T: 4.1, speed: reduced ? 0 : 0.085, drift: reduced ? 0 : 0.085, paused: false, hintGone: false, dragging: false, lastY: 0, lock: "" as "" | "dive" | "page" };
     const isPhone = Math.min(screen.width, screen.height) < 820 && "ontouchstart" in window;
     const sharpTier = () => root.clientWidth * Math.min(devicePixelRatio || 1, 2) > 1100 && !isPhone ? "u4096" : root.clientWidth > 560 ? "u2048" : "u1024";
+
     const loaded = new Map<string, HTMLImageElement>();
     const inflight = new Set<string>();
-    function loadTier(idx: number, tier: "u512" | "u1024" | "u2048" | "u4096"): Promise<HTMLImageElement | null> {
-      const i = wrap(idx), url = DIVE[i][tier], key = `${i}:${tier}`;
-      const hit = loaded.get(key); if (hit) return Promise.resolve(hit);
-      if (inflight.has(key)) return new Promise((res) => { const iv = setInterval(() => { const h = loaded.get(key); if (h) { clearInterval(iv); res(h); } }, 80); setTimeout(() => { clearInterval(iv); res(loaded.get(key) ?? null); }, 20000); });
-      inflight.add(key);
+    const deadLocal = new Set<number>();
+    function tryLoad(url: string): Promise<HTMLImageElement | null> {
       return new Promise((res) => {
-        const im = new Image(); im.crossOrigin = "anonymous"; im.decoding = "async";
-        im.onload = () => { loaded.set(key, im); inflight.delete(key); res(im); };
-        im.onerror = () => { inflight.delete(key); res(null); };
+        const im = new Image(); im.decoding = "async";
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
         im.src = url;
       });
+    }
+    async function loadTier(idx: number, tier: "u512" | "u1024" | "u2048" | "u4096"): Promise<HTMLImageElement | null> {
+      const i = wrap(idx), key = `${i}:${tier}`;
+      const hit = loaded.get(key); if (hit) return hit;
+      if (inflight.has(key)) return new Promise((res) => { const iv = setInterval(() => { const h = loaded.get(key); if (h) { clearInterval(iv); res(h); } }, 80); setTimeout(() => { clearInterval(iv); res(loaded.get(key) ?? null); }, 20000); });
+      inflight.add(key);
+      let im = await tryLoad(DIVE[i][tier]);
+      if (!im && !deadLocal.has(i)) { im = await tryLoad(DIVE[i].local); if (!im) deadLocal.add(i); }
+      if (im) loaded.set(key, im);
+      inflight.delete(key);
+      return im;
     }
     let sharpBusy = 0; const sharpQueue = new Set<number>();
     async function ensureSharp(idx: number) {
@@ -84,6 +97,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       img.alt = DIVE[i].name;
       if (!sharp) loadTier(i, tier as "u2048").then((im) => { if (im && layerPic[slot] === i && imgRefs[slot].current) imgRefs[slot].current!.src = im.src; });
     }
+
     let done512 = 0, revealed = false;
     const reveal = () => {
       if (revealed) return; revealed = true;
@@ -95,6 +109,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
     DIVE.forEach((_, i) => void loadTier(i, "u512").then(() => { done512++; const b = document.getElementById("dive-loader-bar"); if (b) b.style.width = `${(done512 / N) * 100}%`; if (done512 >= N) reveal(); }));
     loadTier(5, "u512").then(reveal); loadTier(6, "u512").then(reveal);
     setTimeout(reveal, 4000);
+
     let lastCard = -1;
     function syncUI(T: number) {
       const cardIdx = wrap(Math.round(T));
@@ -103,7 +118,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
         const d = DIVE[cardIdx];
         if (titleRef.current) titleRef.current.textContent = d.name;
         if (lineRef.current) lineRef.current.textContent = d.line;
-        if (thumbRef.current) thumbRef.current.src = d.u512;
+        if (thumbRef.current) { thumbRef.current.dataset.local = d.local; thumbRef.current.src = d.u512; }
         const ch = chapterOf(cardIdx);
         if (ch !== curCh.current) {
           curCh.current = ch;
@@ -122,6 +137,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       if (heightRef.current) heightRef.current.textContent = String(Math.round(h));
       if (dotRef.current) dotRef.current.style.bottom = `${(h / 240) * 100}%`;
     }
+
     let raf = 0, lastTs = performance.now(), lastT = S.T, lastPreloadCall = 0;
     function frame(ts: number) {
       raf = requestAnimationFrame(frame);
@@ -162,6 +178,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       lastT = T;
     }
     raf = requestAnimationFrame(frame);
+
     function hideHint() { if (!S.hintGone) { S.hintGone = true; document.getElementById("dive-hint")?.classList.add("opacity-0"); } }
     const push = (v: number) => { S.speed = Math.max(-3.2, Math.min(3.2, S.speed + v)); if (v !== 0) S.drift = v > 0 ? Math.abs(S.drift) || 0.085 : -(Math.abs(S.drift) || 0.085); hideHint(); };
     (window as any).__divePush = (v: number) => push(v);
@@ -173,8 +190,12 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       if (wheelTimer) clearTimeout(wheelTimer);
       wheelTimer = setTimeout(() => { S.lock = ""; }, 250);
       if (!S.lock) S.lock = dir > 0 ? "dive" : "page";
-      if (S.lock === "dive" && dir > 0) { push(Math.max(-240, Math.min(240, dy)) * 0.0022); }
-      else if (S.lock === "page") { window.scrollBy({ top: dy, behavior: "auto" as ScrollBehavior }); if (dir < 0) S.lock = ""; }
+      if (S.lock === "dive" && dir > 0) {
+        push(Math.max(-240, Math.min(240, dy)) * 0.0022);
+      } else if (S.lock === "page") {
+        window.scrollBy({ top: dy, behavior: "auto" as ScrollBehavior });
+        if (dir < 0) S.lock = "";
+      }
     };
     root.addEventListener("wheel", onWheel, { passive: false });
     const onDown = (e: PointerEvent) => { if ((e.target as HTMLElement).closest("button,a,input,select")) return; S.dragging = true; S.lastY = e.clientY; root.style.cursor = "grabbing"; hideHint(); };
@@ -189,8 +210,13 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       const y = e.touches[0].clientY, dy = touchStartY - y;
       const held = performance.now() - touchStartT;
       if (Math.abs(dy) < 6) return;
-      if (held < 350 && Math.abs(dy) < 140) { e.preventDefault(); push(dy * 0.004); touchStartY = y; touchStartT = performance.now(); }
-      else { S.lock = "page"; }
+      if (held < 350 && Math.abs(dy) < 140) {
+        e.preventDefault();
+        push(dy * 0.004);
+        touchStartY = y; touchStartT = performance.now();
+      } else {
+        S.lock = "page";
+      }
     };
     root.addEventListener("touchstart", onTouchStart, { passive: true });
     root.addEventListener("touchmove", onTouchMove, { passive: false });
@@ -203,13 +229,14 @@ export default function DiveHero({ onList }: { onList: () => void }) {
     addEventListener("keydown", onKey);
     return () => { cancelAnimationFrame(raf); removeEventListener("keydown", onKey); root.removeEventListener("wheel", onWheel); };
   }, []);
+
   const layerCls = "absolute left-1/2 top-1/2 h-[100vmax] w-[100vmax] will-change-transform";
   return (
     <div ref={rootRef} className="relative h-[100svh] min-h-[540px] overflow-hidden bg-[#0d1420] text-white [touch-action:pan-y]" style={{ fontFamily: "'Poppins',sans-serif" }}>
-      <img src={DIVE[5].u1024} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+      <img src={DIVE[5].u1024} onError={(e) => { const el = e.currentTarget; if (!el.src.includes(el.dataset.local || "")) el.src = el.dataset.local || ""; }} data-local={DIVE[5].local} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
       {[0, 1, 2].map((s) => (
         <div key={s} ref={layerRefs[s]} className={layerCls} style={{ zIndex: s + 1, transform: "translate(-50%,-50%)" }}>
-          <img ref={imgRefs[s]} src={DIVE[5 + s].u1024} alt="" draggable={false} className="h-full w-full select-none object-cover" />
+          <img ref={imgRefs[s]} src={DIVE[5 + s].u1024} onError={(e) => { const el = e.currentTarget, l = el.dataset.local; if (l && el.src !== new URL(l, location.href).href) el.src = l; }} data-local={DIVE[5 + s].local} alt="" draggable={false} className="h-full w-full select-none object-cover" />
         </div>
       ))}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[24%]" style={{ background: "linear-gradient(to bottom, rgba(8,14,26,.42), transparent)" }} />
@@ -228,7 +255,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
         </nav>
         <div className="absolute left-1/2 top-[22px] -translate-x-1/2 text-center">
           <p style={{ fontFamily: "'Marcellus',serif" }} className="text-[clamp(30px,3.1vw,46px)] leading-none tracking-[0.2em]">AFOLUXHOMES</p>
-          <p className="mt-1.5 text-[10px] font-semibold tracking-[0.42em] text-white/85">SKY HOMES \u00b7 IBADAN</p>
+          <p className="mt-1.5 text-[10px] font-semibold tracking-[0.42em] text-white/85">SKY HOMES · IBADAN</p>
         </div>
         <div ref={headWrapRef} className="absolute bottom-[clamp(26px,5.4vh,56px)] left-[4.2vw] max-md:bottom-[150px] max-md:left-5">
           <div className="mb-[14px] flex items-center gap-3"><span className="h-px w-7 bg-white/80" /><p ref={labelRef} className="dive-label text-[12px] font-semibold uppercase tracking-[0.28em]">{chapters[0][0]}</p></div>
@@ -245,7 +272,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
         </div>
         <div className="pointer-events-auto absolute bottom-[clamp(20px,5.4vh,56px)] right-[4.2vw] flex gap-4 max-md:bottom-5 max-md:left-5 max-md:right-5 max-md:gap-2.5">
           <button onClick={() => (window as any).__divePush?.(1.5)} className="group flex min-w-[270px] items-center gap-3 rounded-[20px] bg-white p-3 pr-4 text-left text-[#121418] shadow-[0_20px_50px_-18px_rgba(0,0,0,.45)] transition hover:-translate-y-1 max-md:min-w-0 max-md:flex-1">
-            <img ref={thumbRef} src={DIVE[5].u512} alt="" className="h-[74px] w-24 shrink-0 rounded-[13px] object-cover max-md:h-[52px] max-md:w-16" loading="lazy" />
+            <img ref={thumbRef} src={DIVE[5].u512} data-local={DIVE[5].local} onError={(e) => { const el = e.currentTarget, l = el.dataset.local; if (l && el.src !== new URL(l, location.href).href) el.src = l; }} alt="" className="h-[74px] w-24 shrink-0 rounded-[13px] object-cover max-md:h-[52px] max-md:w-16" loading="lazy" />
             <span className="min-w-0 flex-1">
               <span className="block text-[10px] font-semibold tracking-[0.22em] text-[#9aa1ad]">{t("next")}</span>
               <span ref={titleRef} className="mt-0.5 block truncate text-[15px] font-semibold">{DIVE[5].name}</span>
@@ -267,7 +294,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
         <p style={{ fontFamily: "'Marcellus',serif" }} className="text-[40px] tracking-[0.2em] text-amber-100">AFOLUXHOMES</p>
         <div className="mt-5 h-px w-40 bg-white/20"><div id="dive-loader-bar" className="h-px bg-white transition-all duration-300" style={{ width: "0%" }} /></div>
       </div>
-      <style>{"@keyframes divehint{0%{transform:translateY(0);opacity:1}70%{transform:translateY(10px);opacity:0}100%{opacity:0}}.navlink{position:relative;padding-bottom:2px}.navlink::after{content:\"\";position:absolute;left:0;bottom:0;height:1px;width:100%;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .5s}.navlink:hover::after{transform:scaleX(1);transform-origin:right}.dive-head-out .dive-line1,.dive-head-out .dive-line2{transform:translateY(-110%)}.dive-head-out .dive-label{opacity:0}.dive-label{transition:opacity .3s}.dive-line1,.dive-line2{display:block;transition:transform .8s cubic-bezier(.77,0,.18,1)}.dive-line2{transition-delay:60ms}"}</style>
+      <style>{`@keyframes divehint{0%{transform:translateY(0);opacity:1}70%{transform:translateY(10px);opacity:0}100%{opacity:0}}.navlink{position:relative;padding-bottom:2px}.navlink::after{content:"";position:absolute;left:0;bottom:0;height:1px;width:100%;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .5s}.navlink:hover::after{transform:scaleX(1);transform-origin:right}.dive-head-out .dive-line1,.dive-head-out .dive-line2{transform:translateY(-110%)}.dive-head-out .dive-label{opacity:0}.dive-label{transition:opacity .3s}.dive-line1,.dive-line2{display:block;transition:transform .8s cubic-bezier(.77,0,.18,1)}.dive-line2{transition-delay:60ms}`}</style>
     </div>
   );
 }
