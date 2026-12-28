@@ -82,7 +82,8 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
       return;
     }
 
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     const password = String(form.get("password") || "");
     if (attempts.locked) { setError(`Too many failed attempts. This account is locked — please wait ${attempts.retryInSec}s, then try again.`); return; }
     if (!dob) { setError("Please enter your date of birth — account holders must be 18 or older."); return; }
@@ -116,14 +117,24 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
         recordSuccess(); setAttempts(lockStatus());
         setVerified(true);
         setMessage("Your account and profile have been created.");
-        event.currentTarget.reset();
+        formEl.reset();
       } else {
+        recordSuccess(); setAttempts(lockStatus());
         setMessage("Account request received. Check your email for the confirmation link; your profile will be saved after verification.");
-        event.currentTarget.reset();
+        formEl.reset();
       }
     } catch (signupError: unknown) {
+      const rawMessage = signupError instanceof Error ? signupError.message : "";
+      const waitMatch = rawMessage.match(/after\s+(\d+)\s+seconds/i);
+      if (waitMatch || /rate limit|security purposes/i.test(rawMessage)) {
+        const secs = waitMatch ? waitMatch[1] : null;
+        setError(
+          `Please wait${secs ? ` ${secs} seconds` : " a moment"} before trying again. If you already asked for a sign-up email, check your inbox and spam folder for the confirmation link.`
+        );
+        return;
+      }
       const st = recordFailedAttempt(); setAttempts(lockStatus());
-      setError((signupError instanceof Error ? signupError.message : "Account creation failed.") + (st.locked ? " This account is now locked for 15 minutes." : ` ${st.remaining} attempt(s) left before lockout.`));
+      setError((rawMessage || "Account creation failed.") + (st.locked ? " This account is now locked for 15 minutes." : ` ${st.remaining} attempt(s) left before lockout.`));
     }
   }
 
