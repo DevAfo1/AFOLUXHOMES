@@ -75,29 +75,78 @@ async function buildLogoMark(): Promise<HTMLCanvasElement> {
   }
   octx.putImageData(od, 0, 0); return out;
 }
-export async function writeListingMedia(id: string, media: { images: File[]; video: File | null }) {
-  const imgs: File[] = [];
-  let imagesWatermarked = media.images.length > 0;
-  for (const f of media.images) {
-    if (f.type.startsWith("image/")) {
-      const marked = await watermarkImageFile(f);
-      if (marked === f) imagesWatermarked = false;
-      imgs.push(marked);
-    } else {
-      imagesWatermarked = false;
-      imgs.push(f);
-    }
-  }
+export type ListingMediaData = {
+  images: File[];
+  video: File | null;
+  imagesWatermarked?: boolean;
+  videoThumbnail?: File | null;
+};
+
+export async function writeListingMedia(id: string, media: ListingMediaData) {
   const db = await openDB();
   return new Promise<void>((res, rej) => {
-    const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put({ images: imgs, video: media.video, imagesWatermarked }, id);
-    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put({
+      images: media.images,
+      video: media.video,
+      videoThumbnail: media.videoThumbnail ?? null,
+      imagesWatermarked: media.imagesWatermarked ?? media.images.length > 0,
+    }, id);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
   });
 }
-export async function readListingMedia(id: string): Promise<{ images: File[]; video: File | null; imagesWatermarked?: boolean } | null> {
+
+export async function readListingMedia(id: string): Promise<ListingMediaData | null> {
   const db = await openDB();
   return new Promise((res, rej) => {
     const req = db.transaction(STORE).objectStore(STORE).get(id);
-    req.onsuccess = () => res(req.result ?? null); req.onerror = () => rej(req.error);
+    req.onsuccess = () => {
+      const data = req.result as ListingMediaData | undefined;
+      res(data ? { ...data, videoThumbnail: data.videoThumbnail ?? null } : null);
+    };
+    req.onerror = () => rej(req.error);
+  });
+}
+
+/** Capture a small picture from the video so the listing card has a thumbnail. */
+export async function captureVideoThumbnail(file: File): Promise<File | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (result: File | null) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      resolve(result);
+    };
+    const draw = () => {
+      try {
+        const width = video.videoWidth || 640;
+        const height = video.videoHeight || 360;
+        const scale = Math.min(1, 640 / width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          finish(blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + "-thumb.jpg", { type: "image/jpeg" }) : null);
+        }, "image/jpeg", 0.82);
+      } catch {
+        finish(null);
+      }
+    };
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.onloadeddata = () => {
+      try { video.currentTime = Math.min(0.4, (video.duration || 1) * 0.05); } catch { draw(); }
+    };
+    video.onseeked = draw;
+    video.onerror = () => finish(null);
+    video.src = url;
+    setTimeout(() => finish(null), 5000);
   });
 }

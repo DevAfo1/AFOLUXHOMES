@@ -30,7 +30,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
   const [editedListings, setEditedListings] = useState<Record<string, PropertyListing>>({});
   const [storageError, setStorageError] = useState("");
   const [listingMedia, setListingMedia] = useState<
-    Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean }>
+    Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean; videoThumbnail?: string | null }>
   >({});
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
     const createdUrls: string[] = [];
 
     async function loadMedia() {
-      const nextMedia: Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean }> = {};
+      const nextMedia: Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean; videoThumbnail?: string | null }> = {};
       for (const listing of submittedListings) {
         if (!listing.mediaId) continue;
         const media = await readListingMedia(listing.mediaId);
@@ -61,7 +61,9 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
         });
         const video = media.video ? URL.createObjectURL(media.video) : null;
         if (video) createdUrls.push(video);
-        nextMedia[listing.id] = { images, video, imagesWatermarked: media.imagesWatermarked };
+        const videoThumbnail = media.videoThumbnail ? URL.createObjectURL(media.videoThumbnail) : null;
+        if (videoThumbnail) createdUrls.push(videoThumbnail);
+        nextMedia[listing.id] = { images, video, imagesWatermarked: media.imagesWatermarked, videoThumbnail };
       }
       if (!cancelled) setListingMedia(nextMedia);
     }
@@ -149,6 +151,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                       {listingMedia[listing.id]?.video ? (
                         <video
                           src={listingMedia[listing.id].video ?? undefined}
+                          poster={listingMedia[listing.id].videoThumbnail ?? undefined}
                           controls
                           preload="metadata"
                           className="h-full w-full bg-black object-cover"

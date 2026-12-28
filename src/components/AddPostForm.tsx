@@ -1,10 +1,24 @@
-import { ArrowLeft, CheckCircle2, ImagePlus, Video } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ImagePlus,
+  Share2,
+  Star,
+  Trash2,
+  Video,
+} from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { PropertyListing, PropertyType } from "@/data/listings";
 import {
+  captureVideoThumbnail,
   LISTING_EDITS_KEY,
+  readListingMedia,
   readLocalList,
   readLocalMap,
+  watermarkImageFile,
   writeListingMedia,
   writeLocalList,
   writeLocalMap,
@@ -19,10 +33,167 @@ type Props = {
   editing?: PropertyListing | null;
 };
 
+type ImageItem = {
+  id: string;
+  file: File;
+  url: string;
+  needsWatermark: boolean;
+};
+
+type VideoItem = {
+  id: string;
+  file: File;
+  url: string;
+};
+
+type VideoThumbItem = {
+  id: string;
+  file: File;
+  url: string;
+};
+
+const SITE_URL = "https://afoluxhomes.vercel.app/";
+
+function newId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
 function formatPrice(amount: string, code: string) {
   const symbol = getCurrency(code).symbol;
   const spacer = /[A-Za-z]$/.test(symbol) ? " " : "";
   return `${symbol}${spacer}${amount.trim()}`;
+}
+
+function ShareSection({ listing }: { listing: PropertyListing }) {
+  const [copied, setCopied] = useState(false);
+  const text = [
+    `${listing.title} in ${listing.area}`,
+    `Price: ${listing.price}`,
+    listing.address ? `Address: ${listing.address}` : "",
+    listing.description,
+    listing.contact ? `Contact: ${listing.contact}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const fullText = `${text}\n\nView on Afoluxhomes: ${SITE_URL}`;
+  const encText = encodeURIComponent(text);
+  const encFull = encodeURIComponent(fullText);
+  const encUrl = encodeURIComponent(SITE_URL);
+  const encSubject = encodeURIComponent(listing.title);
+  const links: { label: string; href: string; className: string; external: boolean }[] = [
+    {
+      label: "WhatsApp",
+      href: `https://wa.me/?text=${encFull}`,
+      className: "bg-[#25D366] text-black hover:brightness-95",
+      external: true,
+    },
+    {
+      label: "Facebook",
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encUrl}&quote=${encText}`,
+      className: "bg-[#1877F2] text-white hover:brightness-110",
+      external: true,
+    },
+    {
+      label: "X",
+      href: `https://twitter.com/intent/tweet?text=${encText}&url=${encUrl}`,
+      className: "bg-white text-black hover:bg-stone-200",
+      external: true,
+    },
+    {
+      label: "Telegram",
+      href: `https://t.me/share/url?url=${encUrl}&text=${encText}`,
+      className: "bg-[#229ED9] text-white hover:brightness-110",
+      external: true,
+    },
+    {
+      label: "LinkedIn",
+      href: `https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`,
+      className: "bg-[#0A66C2] text-white hover:brightness-110",
+      external: true,
+    },
+    {
+      label: "Pinterest",
+      href: `https://pinterest.com/pin/create/button/?url=${encUrl}&description=${encText}`,
+      className: "bg-[#E60023] text-white hover:brightness-110",
+      external: true,
+    },
+    {
+      label: "Email",
+      href: `mailto:?subject=${encSubject}&body=${encFull}`,
+      className: "border border-amber-400/30 bg-amber-400/10 text-amber-200 hover:bg-amber-400 hover:text-black",
+      external: false,
+    },
+    {
+      label: "SMS",
+      href: `sms:?&body=${encFull}`,
+      className: "bg-emerald-600 text-white hover:brightness-110",
+      external: false,
+    },
+  ];
+
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(fullText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  async function moreApps() {
+    if (typeof navigator !== "undefined" && "share" in navigator) {
+      try {
+        await navigator.share({
+          title: listing.title,
+          text,
+          url: SITE_URL,
+        });
+      } catch {
+        // The visitor closed the share sheet.
+      }
+    } else {
+      await copyDetails();
+    }
+  }
+
+  return (
+    <div className="mt-5 rounded-xl border border-amber-400/20 bg-black/30 p-4">
+      <p className="flex items-center gap-2 text-sm font-semibold text-amber-200">
+        <Share2 size={16} /> Share this property
+      </p>
+      <p className="mt-1 text-xs text-stone-400">
+        Send the property details to any social app.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {links.map((link) => (
+          <a
+            key={link.label}
+            href={link.href}
+            {...(link.external ? { target: "_blank", rel: "noreferrer" } : {})}
+            className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${link.className}`}
+          >
+            {link.label}
+          </a>
+        ))}
+        <button
+          type="button"
+          onClick={() => void copyDetails()}
+          className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black"
+        >
+          {copied ? <CheckCircle2 size={13} /> : <Copy size={13} />}
+          {copied ? "Copied" : "Copy details"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void moreApps()}
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
+        >
+          <Share2 size={13} /> More apps
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export default function AddPostForm({ onBack, editing }: Props) {
@@ -31,45 +202,177 @@ export default function AddPostForm({ onBack, editing }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [savedAsEdit, setSavedAsEdit] = useState(false);
-  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
-  const [videoPreview, setVideoPreview] = useState<string | null>(null);
-  const imageUrlsRef = useRef<string[]>([]);
-  const videoUrlRef = useRef<string | null>(null);
+  const [savedListing, setSavedListing] = useState<PropertyListing | null>(null);
+  const [images, setImages] = useState<ImageItem[]>([]);
+  const [video, setVideo] = useState<VideoItem | null>(null);
+  const [videoThumb, setVideoThumb] = useState<VideoThumbItem | null>(null);
+  const [mediaLoading, setMediaLoading] = useState(Boolean(editing?.mediaId));
+  const [dragImageId, setDragImageId] = useState<string | null>(null);
+  const urlsRef = useRef<Set<string>>(new Set());
 
-  useEffect(() => () => {
-    imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
-  }, []);
-
-  function clearPreviews() {
-    imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
-    imageUrlsRef.current = [];
-    videoUrlRef.current = null;
-    setImagePreviews([]);
-    setVideoPreview(null);
+  function makeUrl(file: File) {
+    const url = URL.createObjectURL(file);
+    urlsRef.current.add(url);
+    return url;
   }
 
+  function revokeUrl(url?: string | null) {
+    if (!url || !urlsRef.current.has(url)) return;
+    URL.revokeObjectURL(url);
+    urlsRef.current.delete(url);
+  }
+
+  useEffect(() => {
+    return () => {
+      urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      urlsRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const mediaId = editing?.mediaId;
+    if (!mediaId) {
+      setMediaLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setMediaLoading(true);
+    async function loadMedia() {
+      try {
+        const media = await readListingMedia(mediaId as string);
+        if (cancelled || !media) return;
+        const loadedImages = media.images.map((file) => ({
+          id: newId(),
+          file,
+          url: makeUrl(file),
+          needsWatermark: media.imagesWatermarked === false,
+        }));
+        setImages(loadedImages);
+        if (media.video) {
+          setVideo({ id: newId(), file: media.video, url: makeUrl(media.video) });
+        }
+        if (media.videoThumbnail) {
+          setVideoThumb({ id: newId(), file: media.videoThumbnail, url: makeUrl(media.videoThumbnail) });
+        }
+      } catch {
+        // Keep the form usable if an old media record cannot be read.
+      } finally {
+        if (!cancelled) setMediaLoading(false);
+      }
+    }
+    void loadMedia();
+    return () => {
+      cancelled = true;
+    };
+    // The component is keyed by listing id, so media loads once per listing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.mediaId]);
+
   function handleImagesChange(event: ChangeEvent<HTMLInputElement>) {
-    imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    const urls = Array.from(event.target.files ?? [])
-      .filter((file) => file.type.startsWith("image/"))
-      .map((file) => URL.createObjectURL(file));
-    imageUrlsRef.current = urls;
-    setImagePreviews(urls);
+    const files = Array.from(event.target.files ?? []).filter((file) => file.type.startsWith("image/"));
+    event.target.value = "";
+    const slots = Math.max(0, 8 - images.length);
+    if (slots === 0) {
+      setError("You can upload up to 8 property images.");
+      return;
+    }
+    const picked = files.slice(0, slots);
+    if (files.length > slots) {
+      setError("You can upload up to 8 property images. Extra pictures were not added.");
+    } else {
+      setError("");
+    }
+    const added = picked.map((file) => ({
+      id: newId(),
+      file,
+      url: makeUrl(file),
+      needsWatermark: true,
+    }));
+    setImages((current) => [...current, ...added]);
   }
 
   function handleVideoChange(event: ChangeEvent<HTMLInputElement>) {
-    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
     const file = event.target.files?.[0];
-    const url = file ? URL.createObjectURL(file) : null;
-    videoUrlRef.current = url;
-    setVideoPreview(url);
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("video/")) {
+      setError("Please choose a video file.");
+      return;
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      setError("The property video must be a video file no larger than 50 MB.");
+      return;
+    }
+    if (video) revokeUrl(video.url);
+    if (videoThumb) revokeUrl(videoThumb.url);
+    setVideoThumb(null);
+    setVideo({ id: newId(), file, url: makeUrl(file) });
+    setError("");
+  }
+
+  function handleVideoThumbChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("The video thumbnail must be an image file.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("The video thumbnail must be 10 MB or smaller.");
+      return;
+    }
+    if (videoThumb) revokeUrl(videoThumb.url);
+    setVideoThumb({ id: newId(), file, url: makeUrl(file) });
+    setError("");
+  }
+
+  function removeImage(id: string) {
+    setImages((current) => {
+      const target = current.find((item) => item.id === id);
+      revokeUrl(target?.url);
+      return current.filter((item) => item.id !== id);
+    });
+  }
+
+  function moveImage(from: number, to: number) {
+    if (from === to || to < 0 || to >= images.length) return;
+    const next = [...images];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    setImages(next);
+  }
+
+  function handleDrop(targetId: string) {
+    if (!dragImageId || dragImageId === targetId) {
+      setDragImageId(null);
+      return;
+    }
+    const from = images.findIndex((item) => item.id === dragImageId);
+    const to = images.findIndex((item) => item.id === targetId);
+    if (from >= 0 && to >= 0) moveImage(from, to);
+    setDragImageId(null);
+  }
+
+  function removeVideo() {
+    if (video) revokeUrl(video.url);
+    if (videoThumb) revokeUrl(videoThumb.url);
+    setVideo(null);
+    setVideoThumb(null);
+  }
+
+  function removeVideoThumb() {
+    if (videoThumb) revokeUrl(videoThumb.url);
+    setVideoThumb(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (mediaLoading) {
+      setError("Please wait for the current pictures to load.");
+      return;
+    }
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const type = String(form.get("type")) as PropertyType;
@@ -83,12 +386,6 @@ export default function AddPostForm({ onBack, editing }: Props) {
     const baths = Number(form.get("baths") || 0);
     const description = String(form.get("description") || "").trim();
     const contact = String(form.get("contact") || "").trim();
-    const imageFiles = (form.getAll("images") as File[]).filter(
-      (file) => file instanceof File && file.size > 0,
-    );
-    const videoFile = form.get("video");
-    const video =
-      videoFile instanceof File && videoFile.size > 0 ? videoFile : null;
     const image =
       String(form.get("image") || "").trim() ||
       editing?.image ||
@@ -98,28 +395,31 @@ export default function AddPostForm({ onBack, editing }: Props) {
       setError("Please complete all required fields.");
       return;
     }
-
-    if (imageFiles.length > 8) {
+    if (images.length > 8) {
       setError("You can upload up to 8 property images.");
       return;
     }
-    if (imageFiles.some((file) => !file.type.startsWith("image/"))) {
-      setError("All selected property images must be image files.");
+    if (images.some((item) => !item.file.type.startsWith("image/"))) {
+      setError("All property images must be image files.");
       return;
     }
-    if (imageFiles.some((file) => file.size > 10 * 1024 * 1024)) {
+    if (images.some((item) => item.file.size > 10 * 1024 * 1024)) {
       setError("Each property image must be 10 MB or smaller.");
       return;
     }
-    if (video && (!video.type.startsWith("video/") || video.size > 50 * 1024 * 1024)) {
+    if (video && (!video.file.type.startsWith("video/") || video.file.size > 50 * 1024 * 1024)) {
       setError("The property video must be a video file no larger than 50 MB.");
       return;
     }
+    if (videoThumb && (!videoThumb.file.type.startsWith("image/") || videoThumb.file.size > 10 * 1024 * 1024)) {
+      setError("The video thumbnail must be an image file no larger than 10 MB.");
+      return;
+    }
 
-    const hasNewMedia = imageFiles.length > 0 || Boolean(video);
-    const mediaId = hasNewMedia
-      ? `local-media-${Date.now()}`
-      : editing?.mediaId;
+    const hasAnyMedia = images.length > 0 || Boolean(video);
+    const mediaId =
+      editing?.mediaId ??
+      (hasAnyMedia ? `local-media-${Date.now()}` : undefined);
 
     const listing: PropertyListing = {
       id: editing?.id ?? `local-${Date.now()}`,
@@ -146,8 +446,28 @@ export default function AddPostForm({ onBack, editing }: Props) {
     };
 
     try {
-      if (hasNewMedia && mediaId) {
-        await writeListingMedia(mediaId, { images: imageFiles, video });
+      if (mediaId && (editing?.mediaId || hasAnyMedia)) {
+        const finalImages: File[] = [];
+        let allImagesWatermarked = images.length > 0;
+        for (const item of images) {
+          if (item.needsWatermark) {
+            const marked = await watermarkImageFile(item.file);
+            if (marked === item.file) allImagesWatermarked = false;
+            finalImages.push(marked);
+          } else {
+            finalImages.push(item.file);
+          }
+        }
+        let finalVideoThumb: File | null = videoThumb?.file ?? null;
+        if (!finalVideoThumb && video) {
+          finalVideoThumb = await captureVideoThumbnail(video.file);
+        }
+        await writeListingMedia(mediaId, {
+          images: finalImages,
+          video: video?.file ?? null,
+          imagesWatermarked: allImagesWatermarked,
+          videoThumbnail: video ? finalVideoThumb : null,
+        });
       }
       const current = readLocalList<PropertyListing>("afoluxhomes.properties");
       const isLocalListing = current.some((item) => item.id === listing.id);
@@ -166,9 +486,9 @@ export default function AddPostForm({ onBack, editing }: Props) {
         writeLocalList("afoluxhomes.properties", [listing, ...current]);
         setSavedAsEdit(false);
       }
+      setSavedListing(listing);
       setSubmitted(true);
       formElement.reset();
-      clearPreviews();
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -213,6 +533,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
                   : "It will appear in the property pages opened from this browser."}{" "}
                 Uploaded images and video remain available on this device until browser data is cleared.
               </p>
+              {savedListing && <ShareSection listing={savedListing} />}
               <Button onClick={onBack} className="mt-4 bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">
                 Return to home
               </Button>
@@ -287,9 +608,10 @@ export default function AddPostForm({ onBack, editing }: Props) {
                 Image URL (optional)
                 <Input name="image" type="url" defaultValue={editing?.image} placeholder="https://example.com/photo.jpg" />
               </label>
+
               <div className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 <label htmlFor="property-images" className="flex items-center gap-2">
-                  <ImagePlus size={16} /> {editing ? "Replace property images (optional)" : "Upload property images"}
+                  <ImagePlus size={16} /> {editing ? "Add more property images (optional)" : "Upload property images"}
                 </label>
                 <input
                   id="property-images"
@@ -301,19 +623,107 @@ export default function AddPostForm({ onBack, editing }: Props) {
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
-                  Up to 8 images, 10 MB each.{editing ? " Leave empty to keep current images." : ""}
+                  Up to 8 images, 10 MB each. Use the arrows or drag a picture to move it. Use the bin to delete a wrong picture.
                 </span>
-                {imagePreviews.length > 0 && (
+                {mediaLoading && (
+                  <span className="text-xs font-normal text-amber-200">Loading current pictures...</span>
+                )}
+                {images.length > 0 && (
+                  <div className="mt-1 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-3">
+                    <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-amber-400/30 bg-black">
+                      <img src={images[0].url} alt="Picture thumbnail preview" className="h-full w-full object-cover" />
+                      <PhotoWatermark compact />
+                    </div>
+                    <div className="text-xs font-normal text-stone-300">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-amber-200">
+                        <Star size={13} /> Picture thumbnail
+                      </p>
+                      <p className="mt-1">
+                        The first picture is the listing thumbnail. Use the "Thumbnail" button on another picture to change it.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {images.length > 0 && (
                   <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {imagePreviews.map((url, index) => (
-                      <div key={url} className="relative h-24 overflow-hidden rounded-lg border border-white/10 bg-black">
-                        <img src={url} alt={`Property image preview ${index + 1}`} className="h-full w-full object-cover" />
+                    {images.map((item, index) => (
+                      <div
+                        key={item.id}
+                        draggable
+                        onDragStart={(event) => {
+                          setDragImageId(item.id);
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", item.id);
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          handleDrop(item.id);
+                        }}
+                        onDragEnd={() => setDragImageId(null)}
+                        className={`relative h-36 cursor-grab overflow-hidden rounded-lg border bg-black active:cursor-grabbing ${
+                          index === 0 ? "border-amber-400/60" : "border-white/10"
+                        } ${dragImageId === item.id ? "opacity-50" : ""}`}
+                      >
+                        <img
+                          src={item.url}
+                          alt={`Property image preview ${index + 1}`}
+                          className="pointer-events-none h-full w-full object-cover"
+                        />
                         <PhotoWatermark compact />
+                        {index === 0 && (
+                          <span className="absolute left-2 top-2 z-30 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-black">
+                            Thumbnail
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeImage(item.id)}
+                          aria-label={`Delete picture ${index + 1}`}
+                          className="absolute right-2 top-2 z-30 rounded-full bg-black/80 p-1.5 text-red-300 ring-1 ring-white/15 transition hover:bg-red-500 hover:text-white"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                        <div className="absolute inset-x-2 bottom-2 z-30 flex items-center justify-between gap-1">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => moveImage(index, index - 1)}
+                              disabled={index === 0}
+                              aria-label="Move picture left"
+                              className="rounded-full bg-black/80 p-1.5 text-white ring-1 ring-white/15 transition hover:bg-amber-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <ChevronLeft size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveImage(index, index + 1)}
+                              disabled={index === images.length - 1}
+                              aria-label="Move picture right"
+                              className="rounded-full bg-black/80 p-1.5 text-white ring-1 ring-white/15 transition hover:bg-amber-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <ChevronRight size={13} />
+                            </button>
+                          </div>
+                          {index > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => moveImage(index, 0)}
+                              className="rounded-full bg-black/80 px-2 py-1 text-[10px] font-bold text-amber-200 ring-1 ring-amber-300/40 transition hover:bg-amber-400 hover:text-black"
+                            >
+                              Thumbnail
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
+
               <div className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 <label htmlFor="property-video" className="flex items-center gap-2">
                   <Video size={16} /> {editing ? "Replace property video (optional)" : "Upload property video"}
@@ -327,15 +737,70 @@ export default function AddPostForm({ onBack, editing }: Props) {
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
-                  One video, 50 MB or smaller.{editing ? " Leave empty to keep current video." : ""}
+                  One video, 50 MB or smaller. Use Delete video to remove a wrong video.
                 </span>
-                {videoPreview && (
+                {video && (
                   <div className="relative mt-1 overflow-hidden rounded-lg border border-white/10 bg-black">
-                    <video src={videoPreview} controls preload="metadata" className="h-52 w-full bg-black object-contain" />
+                    <video
+                      src={video.url}
+                      controls
+                      poster={videoThumb?.url}
+                      preload="metadata"
+                      className="h-52 w-full bg-black object-contain"
+                    />
                     <PhotoWatermark compact />
+                    <button
+                      type="button"
+                      onClick={removeVideo}
+                      className="absolute right-2 top-2 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/80 px-2.5 py-1.5 text-xs font-bold text-red-300 ring-1 ring-white/15 transition hover:bg-red-500 hover:text-white"
+                    >
+                      <Trash2 size={13} /> Delete video
+                    </button>
+                  </div>
+                )}
+                {video && (
+                  <div className="mt-2 grid gap-3 rounded-xl border border-white/10 bg-black/30 p-3 sm:grid-cols-[140px_1fr] sm:items-center">
+                    <div className="relative h-24 overflow-hidden rounded-lg border border-amber-400/25 bg-black">
+                      {videoThumb ? (
+                        <>
+                          <img src={videoThumb.url} alt="Video thumbnail preview" className="h-full w-full object-cover" />
+                          <PhotoWatermark compact />
+                        </>
+                      ) : (
+                        <div className="flex h-full items-center justify-center px-2 text-center text-xs text-stone-500">
+                          No video thumbnail yet
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid gap-2 text-xs font-normal text-stone-300">
+                      <label htmlFor="property-video-thumb" className="flex items-center gap-2 text-sm font-medium text-stone-200">
+                        <ImagePlus size={15} /> Video thumbnail (optional)
+                      </label>
+                      <input
+                        id="property-video-thumb"
+                        name="videoThumbnail"
+                        type="file"
+                        accept="image/*"
+                        onChange={handleVideoThumbChange}
+                        className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-xs file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
+                      />
+                      <span className="text-xs font-normal text-stone-400">
+                        This picture shows on the listing card before the video plays. If you do not choose one, we use the first frame of the video.
+                      </span>
+                      {videoThumb && (
+                        <button
+                          type="button"
+                          onClick={removeVideoThumb}
+                          className="inline-flex w-fit items-center gap-1.5 rounded-full border border-red-400/30 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-200 transition hover:bg-red-500 hover:text-white"
+                        >
+                          <Trash2 size={12} /> Remove video thumbnail
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
+
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 Description *
                 <textarea
@@ -358,7 +823,11 @@ export default function AddPostForm({ onBack, editing }: Props) {
                 </p>
               )}
               <div className="sm:col-span-2">
-                <Button type="submit" className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold hover:bg-stone-800">
+                <Button
+                  type="submit"
+                  disabled={mediaLoading}
+                  className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold hover:bg-stone-800 disabled:opacity-60"
+                >
                   {editing ? "Save changes" : "Post property"}
                 </Button>
               </div>
