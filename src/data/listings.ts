@@ -13,6 +13,7 @@ export type PropertyListing = {
   description: string;
   contact?: string;
   mediaId?: string;
+  currency?: string;
 };
 
 export type ListingPageContent = {

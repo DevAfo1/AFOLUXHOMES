@@ -1,13 +1,35 @@
 import { ArrowLeft, CheckCircle2, ImagePlus, Video } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { PropertyListing, PropertyType } from "@/data/listings";
-import { readLocalList, writeListingMedia, writeLocalList } from "@/lib/utils";
+import {
+  LISTING_EDITS_KEY,
+  readLocalList,
+  readLocalMap,
+  writeListingMedia,
+  writeLocalList,
+  writeLocalMap,
+} from "@/lib/utils";
+import { CURRENCIES, getCurrency, parsePrice } from "@/lib/currencies";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export default function AddPostForm({ onBack }: { onBack: () => void }) {
+type Props = {
+  onBack: () => void;
+  editing?: PropertyListing | null;
+};
+
+function formatPrice(amount: string, code: string) {
+  const symbol = getCurrency(code).symbol;
+  const spacer = /[A-Za-z]$/.test(symbol) ? " " : "";
+  return `${symbol}${spacer}${amount.trim()}`;
+}
+
+export default function AddPostForm({ onBack, editing }: Props) {
+  const initialPrice = parsePrice(editing?.price ?? "", editing?.currency);
+  const [currencyCode, setCurrencyCode] = useState(initialPrice.currencyCode);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [savedAsEdit, setSavedAsEdit] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -17,7 +39,9 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
     const type = String(form.get("type")) as PropertyType;
     const title = String(form.get("title") || "").trim();
     const area = String(form.get("area") || "").trim();
-    const price = String(form.get("price") || "").trim();
+    const amount = String(form.get("price") || "").trim();
+    const selectedCurrency = String(form.get("currency") || currencyCode);
+    const price = amount ? formatPrice(amount, selectedCurrency) : "";
     const beds = Number(form.get("beds") || 0);
     const baths = Number(form.get("baths") || 0);
     const description = String(form.get("description") || "").trim();
@@ -30,9 +54,10 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
       videoFile instanceof File && videoFile.size > 0 ? videoFile : null;
     const image =
       String(form.get("image") || "").trim() ||
+      editing?.image ||
       "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80";
 
-    if (!title || !area || !price || !description || !contact) {
+    if (!title || !area || !amount || !description || !contact) {
       setError("Please complete all required fields.");
       return;
     }
@@ -54,14 +79,17 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
       return;
     }
 
-    const mediaId =
-      imageFiles.length || video ? `local-media-${Date.now()}` : undefined;
+    const hasNewMedia = imageFiles.length > 0 || Boolean(video);
+    const mediaId = hasNewMedia
+      ? `local-media-${Date.now()}`
+      : editing?.mediaId;
 
     const listing: PropertyListing = {
-      id: `local-${Date.now()}`,
+      id: editing?.id ?? `local-${Date.now()}`,
       title,
       area,
       price,
+      currency: selectedCurrency,
       beds,
       baths,
       description,
@@ -80,11 +108,26 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
     };
 
     try {
-      if (mediaId) {
+      if (hasNewMedia && mediaId) {
         await writeListingMedia(mediaId, { images: imageFiles, video });
       }
       const current = readLocalList<PropertyListing>("afoluxhomes.properties");
-      writeLocalList("afoluxhomes.properties", [listing, ...current]);
+      const isLocalListing = current.some((item) => item.id === listing.id);
+      if (editing && !isLocalListing) {
+        const edits = readLocalMap<PropertyListing>(LISTING_EDITS_KEY);
+        edits[listing.id] = listing;
+        writeLocalMap(LISTING_EDITS_KEY, edits);
+        setSavedAsEdit(true);
+      } else if (editing) {
+        writeLocalList(
+          "afoluxhomes.properties",
+          current.map((item) => (item.id === listing.id ? listing : item)),
+        );
+        setSavedAsEdit(true);
+      } else {
+        writeLocalList("afoluxhomes.properties", [listing, ...current]);
+        setSavedAsEdit(false);
+      }
       setSubmitted(true);
       formElement.reset();
     } catch (saveError) {
@@ -110,21 +153,26 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
             Property listing
           </p>
           <h1 className="mt-3 font-serif text-3xl font-bold text-white">
-            List your property
+            {editing ? "Edit property" : "List your property"}
           </h1>
           <p className="mt-3 text-sm leading-6 text-stone-300">
-            Add the property details and a contact number so interested visitors can reach you.
+            {editing
+              ? "Change any property details below and save your changes."
+              : "Add the property details and a contact number so interested visitors can reach you."}{" "}
             Listings submitted here are stored only in this browser and are not sent to Afoluxhomes.
           </p>
 
           {submitted ? (
             <div role="status" className="mt-8 rounded-xl bg-emerald-400/10 p-5 text-emerald-200 ring-1 ring-emerald-400/30">
               <p className="flex items-center gap-2 font-semibold">
-                <CheckCircle2 size={20} /> Property posted on this device
+                <CheckCircle2 size={20} />{" "}
+                {savedAsEdit ? "Property updated on this device" : "Property posted on this device"}
               </p>
               <p className="mt-2 text-sm">
-                It will appear in the property pages opened from this browser. Uploaded images and
-                video remain available on this device until browser data is cleared.
+                {savedAsEdit
+                  ? "Your changes will show on the property pages opened from this browser."
+                  : "It will appear in the property pages opened from this browser."}{" "}
+                Uploaded images and video remain available on this device until browser data is cleared.
               </p>
               <Button onClick={onBack} className="mt-4 bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">
                 Return to home
@@ -134,14 +182,14 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
             <form onSubmit={submit} className="mt-8 grid gap-5 sm:grid-cols-2">
               <label className="grid gap-2 text-sm font-medium text-stone-300">
                 Listing title *
-                <Input name="title" required maxLength={100} placeholder="e.g. 3-bedroom duplex" />
+                <Input name="title" required maxLength={100} defaultValue={editing?.title} placeholder="e.g. 3-bedroom duplex" />
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300">
                 Property type *
                 <select
                   name="type"
                   className="h-10 rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 text-sm outline-none focus:ring-2 focus:ring-amber-500"
-                  defaultValue="sale"
+                  defaultValue={editing?.type ?? "sale"}
                 >
                   <option value="sale">For sale</option>
                   <option value="rent">For rent</option>
@@ -152,27 +200,52 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300">
                 Area / neighbourhood *
-                <Input name="area" required maxLength={80} placeholder="Bodija, Ibadan" />
+                <Input name="area" required maxLength={80} defaultValue={editing?.area} placeholder="Bodija, Ibadan" />
               </label>
-              <label className="grid gap-2 text-sm font-medium text-stone-300">
-                Price *
-                <Input name="price" required maxLength={40} placeholder="₦95,000,000" />
-              </label>
+              <div className="grid gap-2 text-sm font-medium text-stone-300">
+                <span>Price *</span>
+                <div className="flex gap-2">
+                  <select
+                    name="currency"
+                    aria-label="Currency"
+                    value={currencyCode}
+                    onChange={(event) => setCurrencyCode(event.target.value)}
+                    className="h-10 w-40 shrink-0 rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-2 text-sm outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    {CURRENCIES.map((currency) => (
+                      <option key={currency.code} value={currency.code}>
+                        {currency.code} {currency.symbol} - {currency.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    name="price"
+                    required
+                    maxLength={40}
+                    defaultValue={initialPrice.amount}
+                    placeholder="95,000,000"
+                    aria-label="Price amount"
+                  />
+                </div>
+                <span className="text-xs font-normal text-stone-400">
+                  Pick any currency from the list, then type the amount.
+                </span>
+              </div>
               <label className="grid gap-2 text-sm font-medium text-stone-300">
                 Bedrooms
-                <Input name="beds" type="number" min="0" max="30" defaultValue="0" />
+                <Input name="beds" type="number" min="0" max="30" defaultValue={editing?.beds ?? 0} />
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300">
                 Bathrooms
-                <Input name="baths" type="number" min="0" max="30" defaultValue="0" />
+                <Input name="baths" type="number" min="0" max="30" defaultValue={editing?.baths ?? 0} />
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 Image URL (optional)
-                <Input name="image" type="url" placeholder="https://example.com/photo.jpg" />
+                <Input name="image" type="url" defaultValue={editing?.image} placeholder="https://example.com/photo.jpg" />
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 <span className="flex items-center gap-2">
-                  <ImagePlus size={16} /> Upload property images
+                  <ImagePlus size={16} /> {editing ? "Replace property images (optional)" : "Upload property images"}
                 </span>
                 <input
                   name="images"
@@ -182,12 +255,12 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
-                  Up to 8 images, 10 MB each.
+                  Up to 8 images, 10 MB each.{editing ? " Leave empty to keep current images." : ""}
                 </span>
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 <span className="flex items-center gap-2">
-                  <Video size={16} /> Upload property video
+                  <Video size={16} /> {editing ? "Replace property video (optional)" : "Upload property video"}
                 </span>
                 <input
                   name="video"
@@ -196,7 +269,7 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
-                  One video, 50 MB or smaller.
+                  One video, 50 MB or smaller.{editing ? " Leave empty to keep current video." : ""}
                 </span>
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
@@ -206,13 +279,14 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
                   required
                   maxLength={1000}
                   rows={4}
+                  defaultValue={editing?.description}
                   className="rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-500"
                   placeholder="Share important property details."
                 />
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 Contact phone *
-                <Input name="contact" type="tel" required maxLength={24} placeholder="+234 800 000 0000" />
+                <Input name="contact" type="tel" required maxLength={24} defaultValue={editing?.contact} placeholder="+234 800 000 0000" />
               </label>
               {error && (
                 <p role="alert" className="text-sm text-red-300 sm:col-span-2">
@@ -221,7 +295,7 @@ export default function AddPostForm({ onBack }: { onBack: () => void }) {
               )}
               <div className="sm:col-span-2">
                 <Button type="submit" className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold hover:bg-stone-800">
-                  Post property
+                  {editing ? "Save changes" : "Post property"}
                 </Button>
               </div>
             </form>

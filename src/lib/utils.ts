@@ -5,6 +5,11 @@ export function readLocalList<T>(key: string): T[] {
   try { const raw = localStorage.getItem(key); if (!raw) return []; const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch { return []; }
 }
 export function writeLocalList<T>(key: string, value: T[]) { localStorage.setItem(key, JSON.stringify(value)); }
+export const LISTING_EDITS_KEY = "afoluxhomes.listingEdits";
+export function readLocalMap<T>(key: string): Record<string, T> {
+  try { const raw = localStorage.getItem(key); if (!raw) return {}; const p = JSON.parse(raw); return p && typeof p === "object" && !Array.isArray(p) ? p : {}; } catch { return {}; }
+}
+export function writeLocalMap<T>(key: string, value: Record<string, T>) { localStorage.setItem(key, JSON.stringify(value)); }
 const DB = "afoluxhomes-media"; const STORE = "media";
 function openDB(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
