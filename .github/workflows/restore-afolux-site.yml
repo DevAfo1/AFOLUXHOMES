@@ -1,0 +1,22 @@
+name: Restore fixed AfoLux site
+on:
+  push:
+    paths:
+      - '.github/workflows/restore-afolux-site.yml'
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore full fixed AfoLux site
+        run: |
+          set -e
+          git read-tree -u --reset 13a3faf05e85df0f29a2e793d8254be391894d44
+          git config user.name "AfoLux Homes"
+          git config user.email "afoluxhomes@gmail.com"
+          git commit -m "Restore full AfoLux site with signup, listing, mobile and watermark fixes"
+          git push
