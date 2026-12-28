@@ -11,7 +11,7 @@ const smooth = (x: number) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const chapterOf = (i: number) => (i < 17 ? 0 : i < 21 ? 1 : i < 28 ? 2 : 3);
 
 /**
- * Seamless infinite dive (AERIS spec maths), rendered as three stacked
+ * Seamless infinite dive (AERIS spec §2 maths), rendered as three stacked
  * square layers — picture k centred and enlarged by 2^f, k+1 over its middle
  * at half size, k+2 at a quarter. Because each picture's middle IS the next,
  * any soft edge blend is invisible: no cuts, no cross-fades, wraps forever.
@@ -46,10 +46,15 @@ export default function DiveHero({ onList }: { onList: () => void }) {
   useEffect(() => {
     const root = rootRef.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Direction: T decreasing is the "zoom OUT" half of the ring; dragging/wheel use direction signs.
     const S = { T: 4.1, speed: reduced ? 0 : 0.085, drift: reduced ? 0 : 0.085, paused: false, hintGone: false, dragging: false, lastY: 0, lock: "" as "" | "dive" | "page" };
     const isPhone = Math.min(screen.width, screen.height) < 820 && "ontouchstart" in window;
     const sharpTier = () => root.clientWidth * Math.min(devicePixelRatio || 1, 2) > 1100 && !isPhone ? "u4096" : root.clientWidth > 560 ? "u2048" : "u1024";
 
+    // ---- image loading with tier upgrades (swap only once the sharp copy has decoded) ----
+    // Source order per tier: hosted tiered URL first (512/1024/2048/4096 from the spec —
+    // these exist on every deployment, no repo files needed), local same-origin copy as
+    // fallback. Local copy is never tried twice once it 404s.
     const loaded = new Map<string, HTMLImageElement>();
     const inflight = new Set<string>();
     const deadLocal = new Set<number>();
@@ -92,12 +97,15 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       const sharp = loaded.get(`${i}:${tier}`);
       const mid = loaded.get(`${i}:u1024`) || loaded.get(`${i}:u512`);
       const src = (sharp || mid)?.src || DIVE[i].u512;
+      // Compare full resolved URLs; guard the empty-src first frame explicitly.
       const want = new URL(src, location.href).href;
       if (!img.getAttribute("src") || img.src !== want) img.src = want;
       img.alt = DIVE[i].name;
+      // upgrade in background when the sharp copy arrives (hosted tier, else local copy)
       if (!sharp) loadTier(i, tier as "u2048").then((im) => { if (im && layerPic[slot] === i && imgRefs[slot].current) imgRefs[slot].current!.src = im.src; });
     }
 
+    // ---- loader ----
     let done512 = 0, revealed = false;
     const reveal = () => {
       if (revealed) return; revealed = true;
@@ -110,6 +118,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
     loadTier(5, "u512").then(reveal); loadTier(6, "u512").then(reveal);
     setTimeout(reveal, 4000);
 
+    // ---- UI sync helpers ----
     let lastCard = -1;
     function syncUI(T: number) {
       const cardIdx = wrap(Math.round(T));
@@ -138,6 +147,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       if (dotRef.current) dotRef.current.style.bottom = `${(h / 240) * 100}%`;
     }
 
+    // ---- main loop ----
     let raf = 0, lastTs = performance.now(), lastT = S.T, lastPreloadCall = 0;
     function frame(ts: number) {
       raf = requestAnimationFrame(frame);
@@ -149,6 +159,8 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       const prevT = S.T; S.T += S.speed * dt;
       const vel = Math.abs(S.T - prevT) / Math.max(dt, 0.001);
       const T = S.T, k = Math.floor(T), f = T - k;
+      // layers are 100vmax squares centred on the hero. Picture k+1's middle IS
+      // k+2 ... so scaling base by s=2^f and overlays by s/2, s/4 keeps centres aligned.
       const s2 = Math.pow(2, f);
       const scales = [s2, s2 / 2, s2 / 4];
       for (let s = 0; s < 3; s++) {
@@ -156,32 +168,52 @@ export default function DiveHero({ onList }: { onList: () => void }) {
         const el = layerRefs[s].current;
         if (el) el.style.transform = `translate(-50%,-50%) scale(${scales[s]})`;
       }
+      // square soft edge: CSS mask closes in from the frame edges over 3% of the side,
+      // matching the picture's real square edges (a circular mask would cut the corners).
+      // Layer-1's mask narrows to nothing as f: 0.72 -> 1 (the picture hands over fully).
       const close = 1 - smooth((f - 0.72) / 0.28);
       const insetFor = (slot: number) => Math.max(0, 3 * (slot === 1 ? close : 1));
       const maskFor = (slot: number) => {
         const p = insetFor(slot);
         return `linear-gradient(to right, transparent ${p}%, black ${p + 3}%, black ${100 - p - 3}%, transparent ${100 - p}%),linear-gradient(to bottom, transparent ${p}%, black ${p + 3}%, black ${100 - p - 3}%, transparent ${100 - p}%)`;
       };
+      // The mask is the only thing that can turn a loaded photo invisible in some engines:
+      // use ONE edge-fade gradient per layer pair (square frame via an inset box-shadow look
+      // is faked by fading only the two long edges that the viewport actually shows is wrong
+      // on portrait) — so instead: radial square-safe fade using a conic-free trick:
+      // a single linear-gradient mask on the vertical axis + box-shadow inset is NOT used.
+      // Robust approach: apply the fade with `mask-image: linear-gradient(...)` TWICE via
+      // CSS `mask-composite` only where supported, and DROP the composite property entirely
+      // otherwise (default composite is union, which still shows the photo (never blank).
       const applyMask = (el: HTMLDivElement | null, slot: number) => {
         if (!el) return;
         const p = insetFor(slot);
+        // Single-axis fade both ways via one gradient on each axis is replaced by a
+        // 4-stop gradient that fades all four edges when composited with `intersect`;
+        // without intersect support the union still shows the photo (never blank).
         el.style.webkitMaskImage = el.style.maskImage = maskFor(slot);
         (el.style as CSSStyleDeclaration & { webkitMaskComposite?: string }).webkitMaskComposite = "source-in";
         el.style.maskComposite = "intersect";
       };
       applyMask(layerRefs[1].current, 1);
       applyMask(layerRefs[2].current, 2);
+      // sharpness: while moving fast the 1024s carry the view; sharpen near-centre pictures only
       const centerIdx = Math.floor(T + 0.5);
       if (vel < 1.4) { const dir = Math.sign(S.speed) || 1; void ensureSharp(centerIdx); void ensureSharp(centerIdx + dir); void ensureSharp(centerIdx + 2 * dir); void ensureSharp(centerIdx - dir); }
+      // preload 1024s just ahead, throttled to ~1 call per 120ms instead of every frame
       if (ts - lastPreloadCall > 120) { lastPreloadCall = ts; for (let d = -3; d <= 6; d++) void loadTier(centerIdx + d, "u1024"); }
       syncUI(T);
       lastT = T;
     }
     raf = requestAnimationFrame(frame);
 
+    // ---- input ----
     function hideHint() { if (!S.hintGone) { S.hintGone = true; document.getElementById("dive-hint")?.classList.add("opacity-0"); } }
     const push = (v: number) => { S.speed = Math.max(-3.2, Math.min(3.2, S.speed + v)); if (v !== 0) S.drift = v > 0 ? Math.abs(S.drift) || 0.085 : -(Math.abs(S.drift) || 0.085); hideHint(); };
     (window as any).__divePush = (v: number) => push(v);
+    // Wheel gesture model: the first continuous scroll gesture inside the hero drives the
+    // dive; once it settles, the next downward gesture hands control to the page so visitors
+    // can always leave the first section (scrolling up re-arms the dive).
     let wheelTimer: ReturnType<typeof setTimeout> | null = null;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -203,6 +235,8 @@ export default function DiveHero({ onList }: { onList: () => void }) {
     const onUp = () => { S.dragging = false; root.style.cursor = "grab"; };
     root.style.cursor = "grab";
     root.addEventListener("pointerdown", onDown); root.addEventListener("pointermove", onMove); root.addEventListener("pointerup", onUp); root.addEventListener("pointercancel", onUp);
+    // Touch: a short tap drag dives; a long drag (>= 140px) releases and scrolls the page,
+    // so the hero never traps touch users. touch-action handled in CSS (pan-y) below.
     let touchStartY = 0, touchStartT = 0;
     const onTouchStart = (e: TouchEvent) => { touchStartY = e.touches[0].clientY; touchStartT = performance.now(); };
     const onTouchMove = (e: TouchEvent) => {
@@ -215,6 +249,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
         push(dy * 0.004);
         touchStartY = y; touchStartT = performance.now();
       } else {
+        // long drag -> let the page scroll naturally
         S.lock = "page";
       }
     };
@@ -233,7 +268,9 @@ export default function DiveHero({ onList }: { onList: () => void }) {
   const layerCls = "absolute left-1/2 top-1/2 h-[100vmax] w-[100vmax] will-change-transform";
   return (
     <div ref={rootRef} className="relative h-[100svh] min-h-[540px] overflow-hidden bg-[#0d1420] text-white [touch-action:pan-y]" style={{ fontFamily: "'Poppins',sans-serif" }}>
+      {/* Guaranteed-visible base photo (picture 5, the start picture) — hosted first, local fallback. */}
       <img src={DIVE[5].u1024} onError={(e) => { const el = e.currentTarget; if (!el.src.includes(el.dataset.local || "")) el.src = el.dataset.local || ""; }} data-local={DIVE[5].local} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
+      {/* Inert fallback if JS fails: a real photo in the DOM from first paint. */}
       {[0, 1, 2].map((s) => (
         <div key={s} ref={layerRefs[s]} className={layerCls} style={{ zIndex: s + 1, transform: "translate(-50%,-50%)" }}>
           <img ref={imgRefs[s]} src={DIVE[5 + s].u1024} onError={(e) => { const el = e.currentTarget, l = el.dataset.local; if (l && el.src !== new URL(l, location.href).href) el.src = l; }} data-local={DIVE[5 + s].local} alt="" draggable={false} className="h-full w-full select-none object-cover" />
@@ -292,7 +329,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       </div>
       <div id="dive-loader" className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-[#0d1420] transition-opacity duration-1000">
         <p style={{ fontFamily: "'Marcellus',serif" }} className="text-[40px] tracking-[0.2em] text-amber-100">AFOLUXHOMES</p>
-        <div className="mt-5 h-px w-40 bg-white/20"><div id="dive-loader-bar" className="h-px bg-white transition-all duration-300" style={{ width: "0%" }} /></div>
+        <div className="mt-5 h-px w-40 bg-white/20"><div id="dive-loader-bar" className="h-px w-40 bg-white transition-all duration-300" style={{ width: "0%" }} /></div>
       </div>
       <style>{`@keyframes divehint{0%{transform:translateY(0);opacity:1}70%{transform:translateY(10px);opacity:0}100%{opacity:0}}.navlink{position:relative;padding-bottom:2px}.navlink::after{content:"";position:absolute;left:0;bottom:0;height:1px;width:100%;background:#fff;transform:scaleX(0);transform-origin:left;transition:transform .5s}.navlink:hover::after{transform:scaleX(1);transform-origin:right}.dive-head-out .dive-line1,.dive-head-out .dive-line2{transform:translateY(-110%)}.dive-head-out .dive-label{opacity:0}.dive-label{transition:opacity .3s}.dive-line1,.dive-line2{display:block;transition:transform .8s cubic-bezier(.77,0,.18,1)}.dive-line2{transition-delay:60ms}`}</style>
     </div>
