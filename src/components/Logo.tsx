@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { LOGO_DATA_URI } from "@/lib/logoData";
-export const LOGO_SRC = LOGO_DATA_URI;
+export const LOGO_SRC = "/logo/afolux-logo.jpg";
 
 /* --- Shared, one-time transparent-mark generation (fast, cached, non-blocking) --- */
 let cachedMark: string | null = null;

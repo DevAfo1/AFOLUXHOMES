@@ -7,7 +7,7 @@ import {
 } from "@/data/listings";
 import { readLocalList, readListingMedia } from "@/lib/utils";
 import Reveal from "@/components/Reveal";
-import { PhotoWatermark, SubtleWatermark, TextWatermark, LOGO_SRC } from "@/components/Logo";
+import { PhotoWatermark, SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -88,7 +88,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews }: Props)
 
   return (
     <main className="min-h-[70vh] bg-[#080707]">
-      <section className="relative overflow-hidden bg-black text-white"><img aria-hidden src={LOGO_SRC} alt="" className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 rounded-full object-cover opacity-10" />
+      <section className="relative overflow-hidden bg-black text-white"><img aria-hidden src="/logo/afolux-logo.jpg" alt="" className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 rounded-full object-cover opacity-10" />
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <button
             onClick={onBack}

@@ -26,6 +26,6 @@ export function recordSuccess() { write({ count: 0, lockedUntil: 0 }); }
 
 /** Strip markup/control chars + cap length — defence in depth (React already escapes text). */
 export function sanitizeText(v: string, max = 1000): string {
-  return v.replace(/[<>'"`]/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  return v.replace(/[<>"'`]/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
 export function sanitizeName(v: string): string { return sanitizeText(v, 100); }

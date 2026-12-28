@@ -1,6 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { LOGO_DATA_URI } from "./logoData";
 export function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
 export function readLocalList<T>(key: string): T[] {
   try { const raw = localStorage.getItem(key); if (!raw) return []; const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch { return []; }
@@ -43,7 +42,7 @@ export async function loadLogoMark(): Promise<HTMLCanvasElement> {
   try { markCache = await markInFlight; return markCache; } finally { markInFlight = null; }
 }
 async function buildLogoMark(): Promise<HTMLCanvasElement> {
-  const img = new Image(); img.src = LOGO_DATA_URI;
+  const img = new Image(); img.src = "/logo/afolux-logo.jpg";
   await img.decode();
   // Downscale first (max 640px wide) so pixel work is ~10x cheaper — fast, never blocks the page.
   const scale = Math.min(1, 640 / img.naturalWidth);
