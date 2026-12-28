@@ -1,6 +1,8 @@
 /**
  * Client-side guards for auth-related forms. The authoritative lockout + IP rate limiting
  * lives server-side (see server/rateLimit.mjs — mount it in front of your login endpoint).
+ * These helpers mirror the same rules in the browser so users get a clear message early,
+ * and so a blocked browser fails fast without hammering the endpoint.
  */
 const KEY = "afoluxhomes.authAttempts";
 export const MAX_ATTEMPTS = 5;
@@ -21,6 +23,8 @@ export function recordFailedAttempt(): { locked: boolean; remaining: number; ret
   write({ count, lockedUntil: 0 }); return { locked: false, remaining: MAX_ATTEMPTS - count, retryInSec: 0 };
 }
 export function recordSuccess() { write({ count: 0, lockedUntil: 0 }); }
+
+/** Strip markup/control chars + cap length — defence in depth (React already escapes text). */
 export function sanitizeText(v: string, max = 1000): string {
   return v.replace(/[<>'"`]/g, "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
