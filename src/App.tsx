@@ -169,7 +169,7 @@ export default function App() {
         <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} />
       ) : (
         <>
-          <DiveHero onList={openAddPost} />
+          <DiveHero />
           <section id="dive-search" aria-label={t("search")} className="border-b border-amber-400/15 bg-[#080707] px-4 py-6 sm:px-6 lg:px-8">
             <form onSubmit={(e) => { e.preventDefault(); openDetail(query.trim() || "Houses for sale"); }} className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-amber-300/30 bg-black/60 p-2 backdrop-blur focus-within:border-amber-300/70">
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPh")} aria-label={t("search")} className="w-full min-w-0 bg-transparent px-3 text-sm text-white placeholder:text-stone-300 outline-none" />

@@ -18,7 +18,7 @@ const chapterOf = (i: number) => (i < 17 ? 0 : i < 21 ? 1 : i < 28 ? 2 : 3);
  * (DOM layers instead of WebGL textures: identical visual result, cannot
  * paint black from an incomplete texture, works on every device.)
  */
-export default function DiveHero({ onList }: { onList: () => void }) {
+export default function DiveHero() {
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRefs = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const imgRefs = [useRef<HTMLImageElement>(null), useRef<HTMLImageElement>(null), useRef<HTMLImageElement>(null)];
@@ -137,7 +137,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
     }
 
     // ---- main loop ----
-    let raf = 0, lastTs = performance.now(), lastT = S.T, lastPreloadCall = 0;
+    let raf = 0, lastTs = performance.now(), lastPreloadCall = 0;
     function frame(ts: number) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
@@ -176,7 +176,6 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       // otherwise (default composite is union, which still leaves the photo visible).
       const applyMask = (el: HTMLDivElement | null, slot: number) => {
         if (!el) return;
-        const p = insetFor(slot);
         // Single-axis fade both ways via one gradient on each axis is replaced by a
         // 4-stop gradient that fades all four edges when composited with `intersect`;
         // without intersect support the union still shows the photo (never blank).
@@ -192,7 +191,6 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       // preload 1024s just ahead, throttled to ~1 call per 120ms instead of every frame
       if (ts - lastPreloadCall > 120) { lastPreloadCall = ts; for (let d = -3; d <= 6; d++) void loadTier(centerIdx + d, "u1024"); }
       syncUI(T);
-      lastT = T;
     }
     raf = requestAnimationFrame(frame);
 
