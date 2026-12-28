@@ -1,0 +1,114 @@
+name: Fix phone signup and lockout errors
+
+on:
+  push:
+    paths:
+      - '.github/workflows/fix-phone.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update signup page
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'src/components/SignUpPage.tsx'
+          s = open(p).read()
+          s = s.replace('Facebook, KeyRound, Mail, Phone, UserRoundPlus', 'Facebook, KeyRound, Mail, UserRoundPlus')
+          s = s.replace('import { lockStatus, recordFailedAttempt, recordSuccess, sanitizeText, sanitizeName }', 'import { recordSuccess, sanitizeText, sanitizeName }')
+          s = s.replace('type ContactMethod = "email" | "phone";\n', '')
+          old_state = '''  const [method, setMethod] = useState<ContactMethod>("email");
+            const [message, setMessage] = useState("");
+            const [error, setError] = useState("");
+            const [pendingPhone, setPendingPhone] = useState("");
+            const [verified, setVerified] = useState(false);
+            const [dob, setDob] = useState("");
+            const [consent, setConsent] = useState(false);
+            const [attempts, setAttempts] = useState(() => lockStatus());
+          '''
+          old_state = '\n'.join(line.lstrip() if i else line for i, line in enumerate(old_state.split('\n')))
+          new_state = '''  const [message, setMessage] = useState("");
+            const [error, setError] = useState("");
+            const [verified, setVerified] = useState(false);
+            const [dob, setDob] = useState("");
+            const [consent, setConsent] = useState(false);
+
+            useEffect(() => {
+              recordSuccess();
+            }, []);
+          '''
+          new_state = '\n'.join(line.lstrip() if i else line for i, line in enumerate(new_state.split('\n')))
+          assert old_state in s
+          s = s.replace(old_state, new_state)
+          s = re.sub(r'\n    if \(attempts\.locked\) \{.*?\n', '\n', s, count=1)
+          new_block = '''      const supabase = await getSupabase();
+                const result = await supabase.auth.signUp({
+                  email: identifier,
+                  password,
+                  options: { data: { full_name: fullName } },
+                });
+                if (result.error) throw result.error;
+
+                if (result.data.session) {
+                  await saveVerifiedProfile(result.data.session.access_token);
+                  recordSuccess();
+                  setVerified(true);
+                  setMessage("Your account and profile have been created.");
+                  formEl.reset();
+                } else {
+                  recordSuccess();
+                  setMessage("Account request received. Check your email for the confirmation link; your profile will be saved after verification.");
+                  formEl.reset();
+                }
+              } catch (signupError: unknown) {
+                const rawMessage = signupError instanceof Error ? signupError.message : "";
+                const waitMatch = rawMessage.match(/after\\s+(\\d+)\\s+seconds/i);
+                if (waitMatch || /rate limit|security purposes/i.test(rawMessage)) {
+                  const secs = waitMatch ? waitMatch[1] : null;
+                  setError(
+                    `Please wait${secs ? ` ${secs} seconds` : " a moment"} before trying again. If you already asked for a sign-up email, check your inbox and spam folder for the confirmation link.`
+                  );
+                  return;
+                }
+                if (/phone signups are disabled/i.test(rawMessage)) {
+                  setError("Phone sign-up is not available yet. Please sign up with your email address instead.");
+                  return;
+                }
+                setError(rawMessage || "Account creation failed. Please try again.");
+              }
+            }
+          '''
+          new_block = '\n'.join(line.lstrip() if i else line for i, line in enumerate(new_block.split('\n')))
+          s2 = re.sub(r'      const supabase = await getSupabase\(\);\n      const result =\n.*?\n  \}\n', lambda m: new_block, s, count=1, flags=re.S)
+          assert s2 != s
+          s = s2
+          s = re.sub(r'  async function verifyPhone.*?\n  \}\n\n', '', s, count=1, flags=re.S)
+          s = s.replace('Sign up with your email or phone number, or continue with Google or Facebook.', 'Sign up with your email address, or continue with Google or Facebook.')
+          s = re.sub(r'          \) : pendingPhone \? \(.*?          \) : \(\n            <>', '          ) : (\n            <>', s, count=1, flags=re.S)
+          new_tab = '''              <div className="mt-7 flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-2.5 text-sm font-semibold text-white">
+                <Mail size={15} /> Sign up with email
+              </div>'''
+          new_tab = '\n'.join(line.lstrip() if i else line for i, line in enumerate(new_tab.split('\n')))
+          s = re.sub(r'              <div className="mt-7 grid grid-cols-2 gap-2 rounded-lg bg-white/\[0\.06\] p-1">.*?</div>', lambda m: new_tab, s, count=1, flags=re.S)
+          new_label = '''                <label className="grid gap-2 text-sm font-medium text-stone-300">
+                  Email address
+                  <Input name="identifier" type="email" required autoComplete="email" placeholder="you@example.com" />
+                </label>'''
+          new_label = '\n'.join(line.lstrip() if i else line for i, line in enumerate(new_label.split('\n')))
+          s = re.sub(r'                <label className="grid gap-2 text-sm font-medium text-stone-300">\n                  \{method === "email".*?</label>', lambda m: new_label, s, count=1, flags=re.S)
+          s = re.sub(r'                \{attempts\.locked && <p.*?</p>\}\n', '', s, count=1)
+          s = s.replace('disabled={!isSupabaseConfigured || attempts.locked || !consent}', 'disabled={!isSupabaseConfigured || !consent}')
+          open(p, 'w').write(s)
+          PY
+          git config user.name "AfoLux Homes"
+          git config user.email "afoluxhomes@gmail.com"
+          git add -A
+          git commit -m "Fix phone signup error and remove signup lockout"
+          git push
