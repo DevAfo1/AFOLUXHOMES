@@ -46,8 +46,10 @@ export default function DiveHero() {
   useEffect(() => {
     const root = rootRef.current!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Direction: T decreasing is the "zoom OUT" half of the ring; dragging/wheel use direction signs.
-    const S = { T: 4.1, speed: reduced ? 0 : 0.085, drift: reduced ? 0 : 0.085, paused: false, hintGone: false, dragging: false, lastY: 0, lock: "" as "" | "dive" | "page" };
+    const coarse = matchMedia("(pointer: coarse)").matches || innerWidth < 768;
+    // Start on a whole picture at scale 1, and stay still until the pictures are ready.
+    // Touch screens do not auto zoom, so the page scrolls normally to the property listings.
+    const S = { T: 5, speed: 0, drift: 0, ready: false, paused: false, hintGone: false, dragging: false, lastY: 0, lock: "" as "" | "dive" | "page" };
     const sharpTier = (): "u1024" => "u1024";
 
     // ---- image loading with tier upgrades (swap only once the sharp copy has decoded) ----
@@ -97,6 +99,8 @@ export default function DiveHero() {
     let revealed = false;
     const reveal = () => {
       if (revealed) return; revealed = true;
+      S.ready = true;
+      S.drift = reduced || coarse ? 0 : 0.085;
       [5, 6, 7, 4].forEach((i) => void ensureSharp(i));
       const w = document.getElementById("dive-loader");
       if (w) { w.style.opacity = "0"; setTimeout(() => w.remove(), 1100); }
@@ -201,13 +205,14 @@ export default function DiveHero() {
 
     // ---- input ----
     function hideHint() { if (!S.hintGone) { S.hintGone = true; document.getElementById("dive-hint")?.classList.add("opacity-0"); } }
-    const push = (v: number) => { S.speed = Math.max(-3.2, Math.min(3.2, S.speed + v)); if (v !== 0) S.drift = v > 0 ? Math.abs(S.drift) || 0.085 : -(Math.abs(S.drift) || 0.085); hideHint(); };
+    const push = (v: number) => { if (!S.ready) return; S.speed = Math.max(-3.2, Math.min(3.2, S.speed + v)); if (v !== 0 && !coarse) S.drift = v > 0 ? Math.abs(S.drift) || 0.085 : -(Math.abs(S.drift) || 0.085); hideHint(); };
     (window as any).__divePush = (v: number) => push(v);
     // Wheel gesture model: the first continuous scroll gesture inside the hero drives the
     // dive; once it settles, the next downward gesture hands control to the page so visitors
     // can always leave the first section (scrolling up re-arms the dive).
     let wheelTimer: ReturnType<typeof setTimeout> | null = null;
     const onWheel = (e: WheelEvent) => {
+      if (!S.ready) return;
       e.preventDefault();
       let dy = e.deltaY; if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= innerHeight;
       const dir = dy > 0 ? 1 : -1;
@@ -222,31 +227,12 @@ export default function DiveHero() {
       }
     };
     root.addEventListener("wheel", onWheel, { passive: false });
-    const onDown = (e: PointerEvent) => { if ((e.target as HTMLElement).closest("button,a,input,select")) return; S.dragging = true; S.lastY = e.clientY; root.style.cursor = "grabbing"; hideHint(); };
-    const onMove = (e: PointerEvent) => { if (!S.dragging) return; const dy = S.lastY - e.clientY; S.lastY = e.clientY; push(dy * 0.008); };
+    const onDown = (e: PointerEvent) => { if (e.pointerType === "touch" || !S.ready) return; if ((e.target as HTMLElement).closest("button,a,input,select")) return; S.dragging = true; S.lastY = e.clientY; root.style.cursor = "grabbing"; hideHint(); };
+    const onMove = (e: PointerEvent) => { if (e.pointerType === "touch" || !S.dragging) return; const dy = S.lastY - e.clientY; S.lastY = e.clientY; push(dy * 0.008); };
     const onUp = () => { S.dragging = false; root.style.cursor = "grab"; };
     root.style.cursor = "grab";
     root.addEventListener("pointerdown", onDown); root.addEventListener("pointermove", onMove); root.addEventListener("pointerup", onUp); root.addEventListener("pointercancel", onUp);
-    // Touch: a short tap drag dives; a long drag (>= 140px) releases and scrolls the page,
-    // so the hero never traps touch users. touch-action handled in CSS (pan-y) below.
-    let touchStartY = 0, touchStartT = 0;
-    const onTouchStart = (e: TouchEvent) => { touchStartY = e.touches[0].clientY; touchStartT = performance.now(); };
-    const onTouchMove = (e: TouchEvent) => {
-      if ((e.target as HTMLElement).closest("button,a,input,select,[data-dive-ui]")) return;
-      const y = e.touches[0].clientY, dy = touchStartY - y;
-      const held = performance.now() - touchStartT;
-      if (Math.abs(dy) < 6) return;
-      if (held < 350 && Math.abs(dy) < 140) {
-        e.preventDefault();
-        push(dy * 0.004);
-        touchStartY = y; touchStartT = performance.now();
-      } else {
-        // long drag -> let the page scroll naturally
-        S.lock = "page";
-      }
-    };
-    root.addEventListener("touchstart", onTouchStart, { passive: true });
-    root.addEventListener("touchmove", onTouchMove, { passive: false });
+    // Touch screens scroll the page naturally. The Next card lets mobile visitors dive on purpose.
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName; if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       if (e.key === "ArrowDown" || e.key === "PageDown") push(0.9);
@@ -254,7 +240,15 @@ export default function DiveHero() {
       else if (e.key === " ") { e.preventDefault(); S.paused = !S.paused; }
     };
     addEventListener("keydown", onKey);
-    return () => { cancelAnimationFrame(raf); removeEventListener("keydown", onKey); root.removeEventListener("wheel", onWheel); };
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener("keydown", onKey);
+      root.removeEventListener("wheel", onWheel);
+      root.removeEventListener("pointerdown", onDown);
+      root.removeEventListener("pointermove", onMove);
+      root.removeEventListener("pointerup", onUp);
+      root.removeEventListener("pointercancel", onUp);
+    };
   }, []);
 
   const layerCls = "absolute left-1/2 top-1/2 h-[100vmax] w-[100vmax] will-change-transform";
