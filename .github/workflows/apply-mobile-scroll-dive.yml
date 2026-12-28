@@ -1,0 +1,25 @@
+name: Apply mobile 3D dive fix
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-mobile-scroll-dive.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          set -e
+          echo 'H4sICEPRMmsAA21vYmlsZS1zY3JvbGwtZGl2ZS5wYXRjaAClVm1v2kgQ/s6vmPpDhQ/bcQhNQ7g0jRqknC6pqguRElX9sNgLWDVea3cd4Fr++82uX9YQB4guX2Jm5/WZZ3Y2jCYTcN1pJIEcCR4cBWyesoQmUhxdR8/0hnLmSbGE8a7TVpSEdAnBaS84PTvxvP5Jv/vBP4Vj3z/t9Vqu6+723up0OnsifP4MbvfEd45PoKP/fwQU0WXKuISQTkgWS5hkSSAjlkBp2rbhVwvUX8ASIYElDylcAIovPsEvuPdCTqbTKJmicEJiQQfAGZOekKuYekHGBeN4ZE05GVsDWA9yZzt0agokDIfPWMltJCRNKG9bKYsSSXnIFonlYDLX+GEP9mjP2TPV2nf4sVc7S7XuQ7pXMyBJQONKu+WqxI+OYMSyYHYOIgrpgqwEiEWUUoWf5CwWIGcUQoTXA4SSJCGoagolIZXBhFMKkoEI0CDWBimZUi+PEFMJ8l4SLh8RNd8pfjwVP26JqA6ulpE4B8uC32CpkPoj92opxBHtzmbSKtYk4tjpPCGkghLNkAoQcnRh8ncgSwE7V9bpwQhPErqUlVNV2YLwsKxORxZVQapG/c1ZSrlcQYwQe3Cv1RSnxiT4WSpJllZ+CZ+bPIBMSZR4+eEbwFHfWj6omR6KmFZWkOXJ3rGQVhOwOS8aWJ2Emht6niOtGZUPUa4OEE2g/e7e45SEKxs4lRlPBvXDNvXQzRQjEwE3o7vbYUznyo0XxExQIdvWOJOSJQ5xoiTNpCNoTANp2TjEeWmqhKKaQRkC1mUQA1wFFIZU6VLx3f+BYSIM91gwHWrYNqg9FUjV1SrMm/XLNMpMy8tg3QSpGubXENV3Xe+D0/Xxruv1ne4b77oyVLgcMUliDLMEt4THgXBVileV+GmjVe90DTV/ufiOyJk3J8v8g4xFu4hgO2BEuXds2p9wZojgwhY8L3zAp5dO4LLk8bnpvPGlkir8XRhqmKAd2MBjxnj0L95juvaD4tdcaFxqHt6/356gfTTtbEOQl1YhXxGZeimnig/Xea/bdlVz2diyp5rohtEl75eVKM3ErO2iwR/ge/5x15TU6EqxwzDdhZUZA+PbDMJqy9v/QFgnWrO/hFrW2H7MS//wz+wKsRne3Te4zNq2GTX3xagNcUmZnV8bT6Xe2a1eZrfFNN04u+EKlTyjBrLaTdAp0tuI9w23SG5eS1CFWuCDii28nERPiFvXb4pWPFnWu18d2k6oKdfL3tzoDkZLiRBYzLnOHNb2Aa6qB0l1kW040kkd5okmoXGEuB9iU3u21Mw0rAVqLw2LYXQ2IN9Rfdmfv+mquKPxa8zwKdCw+HJlSaZa9ZUdd4ny6Vcyx25pKiltRaS/vn57GOGW/g2V6H54O/yyJRsNH0dX/wyvrMbNSr2fKlGleMU5W6hnpbavHai6tdzOJ833+lit3jQfz5xTXDRnfefNe0Y3ilPFiMOYYmZ3j+lr1NhruIMfFUMarRtJYm/s8LUD338oUes/yFG69jgNAAA=' | base64 -d | gunzip > /tmp/change.patch
+          git apply /tmp/change.patch
+          git config user.name "AfoLux Homes"
+          git config user.email "afoluxhomes@gmail.com"
+          rm -f .github/workflows/apply-mobile-scroll-dive.yml
+          git add -A
+          git commit -m "Make mobile swipe drive the 3D dive, then scroll to properties"
+          git push
