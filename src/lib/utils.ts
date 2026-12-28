@@ -27,7 +27,7 @@ export async function watermarkImageFile(file: File): Promise<File> {
     const x = canvas.width - mw - Math.round(canvas.width * 0.03);
     const y = canvas.height - mh - Math.round(canvas.height * 0.03);
     ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 10;
-    // transparent gold logo only \u2014 NO backing plate/background burned into the photo
+    // transparent gold logo only, no backing plate burned into the photo
     ctx.drawImage(mark, x, y, mw, mh); ctx.restore();
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.88));
     return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + "-afolux.jpg", { type: "image/jpeg" }) : file;
@@ -44,13 +44,11 @@ export async function loadLogoMark(): Promise<HTMLCanvasElement> {
 async function buildLogoMark(): Promise<HTMLCanvasElement> {
   const img = new Image(); img.src = "/logo/afolux-logo.jpg";
   await img.decode();
-  // Downscale first (max 640px wide) so pixel work is ~10x cheaper \u2014 fast, never blocks the page.
   const scale = Math.min(1, 640 / img.naturalWidth);
   const W = Math.round(img.naturalWidth * scale), H = Math.round(img.naturalHeight * scale);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(img, 0, 0, W, H);
   const d = ctx.getImageData(0, 0, c.width, c.height); const px = d.data;
-  // find bbox of bright (gold) pixels in central band
   let minx = c.width, miny = c.height, maxx = 0, maxy = 0;
   const y0 = Math.floor(c.height * 0.2), y1 = Math.floor(c.height * 0.75);
   for (let y = y0; y < y1; y++) for (let x = 0; x < c.width; x++) {
@@ -80,7 +78,9 @@ export async function writeListingMedia(id: string, media: { images: File[]; vid
   });
 }
 export async function readListingMedia(id: string): Promise<{ images: File[]; video: File | null } | null> {
+  const db = await openDB();
   return new Promise((res, rej) => {
-    const req = db_open_placeholder;
+    const req = db.transaction(STORE).objectStore(STORE).get(id);
+    req.onsuccess = () => res(req.result ?? null); req.onerror = () => rej(req.error);
   });
 }
