@@ -43,3 +43,5 @@ configured with a passkey authentication service.
 The repository contains a static Vite app. It can be hosted on any static-site provider that
 builds with `npm run build` and publishes `dist/`. No hosting provider or deployment credentials
 are configured in this repository.
+
+Production URL: https://afoluxhomes.vercel.app
