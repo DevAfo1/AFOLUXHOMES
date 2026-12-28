@@ -18,6 +18,12 @@ uniform float uTime;
 uniform sampler2D uTex0;
 uniform sampler2D uTex1;
 uniform sampler2D uTex2;
+uniform sampler2D uOld0;
+uniform sampler2D uOld1;
+uniform sampler2D uOld2;
+uniform float uFade0;
+uniform float uFade1;
+uniform float uFade2;
 uniform float uHas1;
 uniform float uHas2;
 uniform vec2 uSize0;
@@ -37,7 +43,7 @@ vec3 texAt(sampler2D t, vec2 uv){
 
 // Still water breathes: fine horizontal ripples, a faint glint, fading out
 // toward the picture's own edges so the joins stay exact.
-vec3 samplePic(sampler2D t, vec2 uv, vec4 w, float side){
+vec3 samplePic(sampler2D t, sampler2D told, float fade, vec2 uv, vec4 w, float side){
   float glint = 0.0;
   if (w.w > 0.5) {
     float top = w.x;
@@ -52,7 +58,9 @@ vec3 samplePic(sampler2D t, vec2 uv, vec4 w, float side){
     uv.x += r * amt * (1.1 / max(side, 1.0));
     glint = amt * max(0.0, sin(uv.y * 300.0 - uTime * 1.7 + uv.x * 30.0)) * 0.03;
   }
-  return texAt(t, uv) + glint;
+  vec3 fresh = texAt(t, uv);
+  if (fade >= 0.999) return fresh + glint;
+  return mix(texAt(told, uv), fresh, fade) + glint;
 }
 
 vec3 sharpenPic(sampler2D t, vec2 uv, float s, vec2 texel){
@@ -81,9 +89,9 @@ void main(){
   m1 = mix(m1, 1.0, uClose) * uHas1;
   float m2 = (1.0 - smoothstep(side2 * 0.47, side2 * 0.5, m)) * uHas2;
 
-  vec3 c = samplePic(uTex0, uv0, uWater0, side0);
-  if (m1 > 0.001) c = mix(c, samplePic(uTex1, uv1, uWater1, side1), m1);
-  if (m2 > 0.001) c = mix(c, samplePic(uTex2, uv2, uWater2, side2), m2);
+  vec3 c = samplePic(uTex0, uOld0, uFade0, uv0, uWater0, side0);
+  if (m1 > 0.001) c = mix(c, samplePic(uTex1, uOld1, uFade1, uv1, uWater1, side1), m1);
+  if (m2 > 0.001) c = mix(c, samplePic(uTex2, uOld2, uFade2, uv2, uWater2, side2), m2);
 
   if (m2 > 0.85 && uSharp2 > 0.01) c = sharpenPic(uTex2, uv2, uSharp2, 1.0 / uSize2);
   else if (m1 > 0.85 && uSharp1 > 0.01) c = sharpenPic(uTex1, uv1, uSharp1, 1.0 / uSize1);
@@ -93,7 +101,7 @@ void main(){
 }
 `;
 
-type EntryState = "idle" | "load" | "upload" | "done" | "fail";
+type EntryState = "idle" | "load" | "upload" | "mip1" | "mipRest" | "done" | "fail";
 
 type Entry = {
   i: number;
@@ -105,8 +113,12 @@ type Entry = {
   ctx: CanvasRenderingContext2D | null;
   strip: HTMLCanvasElement | null;
   rows: number;
+  mipBand: number;
+  dead?: boolean;
   lastUsed: number;
 };
+
+type Displayed = { entry: Entry; from: Entry | null; start: number };
 
 const now = () => performance.now();
 
@@ -121,6 +133,7 @@ export class DiveRenderer {
   private uSharp: (WebGLUniformLocation | null)[] = [];
   private uWater: (WebGLUniformLocation | null)[] = [];
   private entries = new Map<string, Entry>();
+  private displayed = new Map<number, Displayed>();
   private loadQueue: Entry[] = [];
   private pending: Entry[] = [];
   private loading = { small: 0, mid: 0, sharp: 0 };
@@ -173,7 +186,8 @@ export class DiveRenderer {
 
     for (const name of [
       "uRes", "uBase", "uF", "uClose", "uTime",
-      "uTex0", "uTex1", "uTex2", "uHas1", "uHas2",
+      "uTex0", "uTex1", "uTex2", "uOld0", "uOld1", "uOld2",
+      "uFade0", "uFade1", "uFade2", "uHas1", "uHas2",
       "uSize0", "uSize1", "uSize2", "uSharp0", "uSharp1", "uSharp2",
       "uWater0", "uWater1", "uWater2",
     ]) {
@@ -182,6 +196,9 @@ export class DiveRenderer {
     gl.uniform1i(this.u.uTex0, 0);
     gl.uniform1i(this.u.uTex1, 1);
     gl.uniform1i(this.u.uTex2, 2);
+    gl.uniform1i(this.u.uOld0, 3);
+    gl.uniform1i(this.u.uOld1, 4);
+    gl.uniform1i(this.u.uOld2, 5);
     for (let s = 0; s < 3; s++) {
       this.uSize.push(gl.getUniformLocation(p, `uSize${s}`));
       this.uSharp.push(gl.getUniformLocation(p, `uSharp${s}`));
@@ -275,7 +292,7 @@ export class DiveRenderer {
       return hit;
     }
     const e: Entry = {
-      i, size, state: "idle", tex: null, img: null, canvas: null, ctx: null, strip: null, rows: 0, lastUsed: now(),
+      i, size, state: "idle", tex: null, img: null, canvas: null, ctx: null, strip: null, rows: 0, mipBand: 0, lastUsed: now(),
     };
     this.entries.set(key, e);
     this.loadQueue.push(e);
@@ -308,7 +325,7 @@ export class DiveRenderer {
       img.decoding = "async";
       img.onload = () => {
         this.loading[tier]--;
-        if (this.disposed) return;
+        if (this.disposed || e.dead) return;
         e.img = img;
         if (e.state === "load" && !this.pending.includes(e)) this.pending.push(e);
       };
@@ -370,6 +387,7 @@ export class DiveRenderer {
       const levels = Math.floor(Math.log2(e.size)) + 1;
       gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, e.size, e.size);
       e.rows = 0;
+      e.mipBand = 0;
       e.state = "upload";
       this.active = e;
     } else {
@@ -399,34 +417,74 @@ export class DiveRenderer {
     const gl = this.gl;
     if (this.active) {
       const e = this.active;
-      if (e.state !== "upload") {
-        this.active = null;
-        return;
-      }
-      const stripH = e.size >= 4096 ? 128 : 256;
-      const rows = Math.min(stripH, e.size - e.rows);
       const strip = e.strip;
-      const sctx = strip?.getContext("2d", { alpha: false });
       const src = e.canvas;
+      const sctx = strip?.getContext("2d", { alpha: false });
       if (!strip || !sctx || !src) {
         e.state = "fail";
         this.active = null;
         return;
       }
-      sctx.drawImage(src, 0, e.rows, e.size, rows, 0, 0, e.size, rows);
       gl.bindTexture(gl.TEXTURE_2D, e.tex);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texSubImage2D(
-        gl.TEXTURE_2D, 0, 0, e.rows, e.size, rows,
-        gl.RGBA, gl.UNSIGNED_BYTE, strip,
-      );
-      e.rows += rows;
-      if (e.rows >= e.size) {
-        gl.generateMipmap(gl.TEXTURE_2D);
+
+      if (e.state === "upload") {
+        const stripH = e.size >= 4096 ? 128 : 256;
+        const rows = Math.min(stripH, e.size - e.rows);
+        sctx.drawImage(src, 0, e.rows, e.size, rows, 0, 0, e.size, rows);
+        gl.texSubImage2D(
+          gl.TEXTURE_2D, 0, 0, e.rows, e.size, rows,
+          gl.RGBA, gl.UNSIGNED_BYTE, strip,
+        );
+        e.rows += rows;
+        if (e.rows >= e.size) {
+          // The half-size mip level is built in four bands on the next frames.
+          const half = e.size >> 1;
+          strip.width = half;
+          strip.height = Math.max(1, half >> 2);
+          e.mipBand = 0;
+          e.state = "mip1";
+        }
+        return;
+      }
+
+      if (e.state === "mip1") {
+        const half = e.size >> 1;
+        const bandSrc = e.size >> 2;
+        const bandDst = Math.max(1, half >> 2);
+        const q = e.mipBand;
+        sctx.drawImage(src, 0, q * bandSrc, e.size, bandSrc, 0, 0, half, bandDst);
+        gl.texSubImage2D(
+          gl.TEXTURE_2D, 1, 0, q * bandDst, half, bandDst,
+          gl.RGBA, gl.UNSIGNED_BYTE, strip,
+        );
+        e.mipBand++;
+        if (e.mipBand >= 4) e.state = "mipRest";
+        return;
+      }
+
+      if (e.state === "mipRest") {
+        const maxLevel = Math.floor(Math.log2(e.size));
+        for (let level = 2; level <= maxLevel; level++) {
+          const sz = Math.max(1, e.size >> level);
+          strip.width = sz;
+          strip.height = sz;
+          const tctx = strip.getContext("2d", { alpha: false });
+          if (!tctx) { e.state = "fail"; this.active = null; return; }
+          tctx.drawImage(src, 0, 0, e.size, e.size, 0, 0, sz, sz);
+          gl.texSubImage2D(
+            gl.TEXTURE_2D, level, 0, 0, sz, sz,
+            gl.RGBA, gl.UNSIGNED_BYTE, strip,
+          );
+        }
         e.state = "done";
         this.active = null;
         this.finish(e);
+        return;
       }
+
+      e.state = "fail";
+      this.active = null;
       return;
     }
     this.pumpLoads();
@@ -437,16 +495,61 @@ export class DiveRenderer {
     this.begin(next);
   }
 
-  private best(i: number): { tex: WebGLTexture; size: number } | null {
+  private best(i: number): Entry | null {
     const sharp = this.sharpSize;
     for (const size of [sharp, 1024, 512] as AerisTier[]) {
       const e = this.entries.get(this.spec(i, size));
-      if (e && e.state === "done" && e.tex) {
+      if (e && e.state === "done" && e.tex && !e.dead) {
         e.lastUsed = now();
-        return { tex: e.tex, size: e.size };
+        return e;
       }
     }
     return null;
+  }
+
+  /** Current texture for a picture, and an older one fading out over 0.45 s. */
+  private current(i: number): { entry: Entry; from: Entry | null; fade: number } | null {
+    const best = this.best(i);
+    if (!best) return null;
+    const t = now();
+    let rec = this.displayed.get(i);
+    if (!rec || rec.entry.dead || rec.entry !== best) {
+      const prev = rec && !rec.entry.dead && rec.entry.tex ? rec.entry : null;
+      rec = prev && prev !== best
+        ? { entry: best, from: prev, start: t }
+        : { entry: best, from: null, start: 0 };
+      this.displayed.set(i, rec);
+    }
+    if (rec.from && rec.from.tex && !rec.from.dead) {
+      const p = Math.min(1, Math.max(0, (t - rec.start) / 450));
+      if (p >= 1) {
+        rec.from = null;
+        return { entry: rec.entry, from: null, fade: 1 };
+      }
+      return { entry: rec.entry, from: rec.from, fade: p * p * (3 - 2 * p) };
+    }
+    rec.from = null;
+    return { entry: rec.entry, from: null, fade: 1 };
+  }
+
+  private isPinned(e: Entry): boolean {
+    for (const rec of this.displayed.values()) {
+      if (rec.entry === e || rec.from === e) return true;
+    }
+    return false;
+  }
+
+  private drop(key: string, e: Entry): void {
+    if (e === this.active || this.isPinned(e)) return;
+    if (e.tex) this.gl.deleteTexture(e.tex);
+    e.tex = null;
+    e.dead = true;
+    e.state = "fail";
+    this.entries.delete(key);
+    const pi = this.pending.indexOf(e);
+    if (pi >= 0) this.pending.splice(pi, 1);
+    const li = this.loadQueue.indexOf(e);
+    if (li >= 0) this.loadQueue.splice(li, 1);
   }
 
   private updateTargets(k: number, speed: number): void {
@@ -456,11 +559,13 @@ export class DiveRenderer {
     this.k = k;
     const dir = speed >= 0 ? 1 : -1;
 
+    // Keep only display records for the three pictures in play.
+    const live = new Set([wrapIndex(k), wrapIndex(k + 1), wrapIndex(k + 2)]);
+    for (const i of [...this.displayed.keys()]) if (!live.has(i)) this.displayed.delete(i);
+
     // 1024 px copies: nine ahead, five behind, nearest first.
-    for (let d = 0; d <= 9; d++) {
-      this.ensure(wrapIndex(k + d), 1024);
-      if (d > 3) this.ensure(wrapIndex(k - Math.min(d, 5)), 1024);
-    }
+    for (let d = 0; d <= 9; d++) this.ensure(wrapIndex(k + d), 1024);
+    for (let d = 1; d <= 5; d++) this.ensure(wrapIndex(k - d), 1024);
 
     // Sharp copies: on screen, next three in the direction of travel, one behind.
     if (Math.abs(speed) < 1.4) {
@@ -472,25 +577,16 @@ export class DiveRenderer {
         if (large.length > 5) {
           large.sort((a, b) => a.lastUsed - b.lastUsed);
           for (const e of large.slice(0, large.length - 5)) {
-            if (e === this.active) continue;
-            if (e.tex) this.gl.deleteTexture(e.tex);
-            this.entries.delete(this.spec(e.i, 4096));
-            const pi = this.pending.indexOf(e);
-            if (pi >= 0) this.pending.splice(pi, 1);
-            const li = this.loadQueue.indexOf(e);
-            if (li >= 0) this.loadQueue.splice(li, 1);
+            this.drop(this.spec(e.i, 4096), e);
           }
         }
       }
       // Release sharp copies far from the view.
       const keep = sharp === 2048 ? 6 : 3;
-      for (const [key, e] of this.entries) {
-        if (e.size < 2048 || e.state === "upload") continue;
+      for (const [key, e] of [...this.entries]) {
+        if (e.size < 2048 || e.state === "upload" || e.state === "mip1" || e.state === "mipRest") continue;
         const d = Math.abs(((e.i - k + COUNT * 1.5) % COUNT) - COUNT * 0.5);
-        if (d > keep && now() - e.lastUsed > 4000) {
-          if (e.tex) this.gl.deleteTexture(e.tex);
-          this.entries.delete(key);
-        }
+        if (d > keep && now() - e.lastUsed > 4000) this.drop(key, e);
       }
     }
   }
@@ -509,7 +605,7 @@ export class DiveRenderer {
     this.updateTargets(k, speed);
 
     const pics = [wrapIndex(k), wrapIndex(k + 1), wrapIndex(k + 2)];
-    const slots = pics.map((i) => this.best(i));
+    const slots = pics.map((i) => this.current(i));
     if (!slots[0]) {
       gl.clearColor(0.051, 0.078, 0.125, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -529,13 +625,19 @@ export class DiveRenderer {
     const sides = [base * Math.pow(2, f), base * Math.pow(2, f - 1), base * Math.pow(2, f - 2)];
     for (let s = 0; s < 3; s++) {
       const slot = slots[s];
+      const tex = slot ? slot.entry.tex : this.white;
+      const oldTex = slot?.from?.tex ? slot.from.tex : tex;
       gl.activeTexture(gl.TEXTURE0 + s);
-      gl.bindTexture(gl.TEXTURE_2D, slot ? slot.tex : this.white);
-      const size = slot ? slot.size : 512;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.activeTexture(gl.TEXTURE3 + s);
+      gl.bindTexture(gl.TEXTURE_2D, oldTex);
+      const size = slot ? slot.entry.size : 512;
       const texSize = this.uSize[s];
       if (texSize) gl.uniform2f(texSize, size, size);
+      const fadeLoc = this.u[`uFade${s}`];
+      if (fadeLoc) gl.uniform1f(fadeLoc, slot ? slot.fade : 1);
       const cover = sides[s] / size;
-      const strength = s === 0 ? 0 : Math.min(1, Math.max(0, (cover - 0.7) / 0.7)) * 1.4;
+      const strength = Math.min(1, Math.max(0, (cover - 0.7) / 0.7)) * 1.4;
       const sharpLoc = this.uSharp[s];
       if (sharpLoc) gl.uniform1f(sharpLoc, slot ? strength : 0);
       const w = this.water(pics[s]);

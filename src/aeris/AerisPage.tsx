@@ -75,7 +75,6 @@ export default function AerisPage() {
       didReveal = true;
       S.ready = true;
       S.drift = reduced ? 0 : 0.085;
-      canvas.style.touchAction = "none";
       if (loaderRef.current) {
         loaderRef.current.classList.add("done");
         later(() => loaderRef.current?.remove(), 1100);
@@ -108,7 +107,7 @@ export default function AerisPage() {
     window.addEventListener("wheel", onWheel, { passive: false });
 
     const onDown = (e: PointerEvent) => {
-      if (!S.ready || e.button !== 0) return;
+      if (!S.ready || e.button !== 0 || e.pointerType === "touch") return;
       e.preventDefault();
       S.dragging = true;
       S.lastY = e.clientY;
@@ -131,6 +130,59 @@ export default function AerisPage() {
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
     canvas.addEventListener("pointercancel", onUp);
+
+    // Touch: one finger drives the dive, two fingers are left to Safari for pinch zoom.
+    let activeTouch: number | null = null;
+    let pinching = false;
+    let lastTouchY = 0;
+    const onTouchStart = (e: TouchEvent) => {
+      if (!S.ready) return;
+      if (e.touches.length >= 2) {
+        pinching = true;
+        activeTouch = null;
+        S.dragging = false;
+        canvas.classList.remove("dragging");
+        return;
+      }
+      const t = e.touches[0];
+      if (!t) return;
+      pinching = false;
+      activeTouch = t.identifier;
+      lastTouchY = t.clientY;
+      S.dragging = true;
+      canvas.classList.add("dragging");
+      setHintGone(true);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!S.ready) return;
+      if (e.touches.length !== 1 || pinching || activeTouch === null) return;
+      const t = e.touches[0];
+      if (!t || t.identifier !== activeTouch) return;
+      if (e.cancelable) e.preventDefault();
+      const dy = lastTouchY - t.clientY;
+      lastTouchY = t.clientY;
+      push(dy * 0.008);
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        pinching = false;
+        activeTouch = null;
+        S.dragging = false;
+        canvas.classList.remove("dragging");
+      } else if (pinching) {
+        activeTouch = null;
+      }
+    };
+    const onTouchCancel = () => {
+      pinching = false;
+      activeTouch = null;
+      S.dragging = false;
+      canvas.classList.remove("dragging");
+    };
+    canvas.addEventListener("touchstart", onTouchStart, { passive: true });
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    canvas.addEventListener("touchend", onTouchEnd, { passive: true });
+    canvas.addEventListener("touchcancel", onTouchCancel, { passive: true });
 
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -231,6 +283,10 @@ export default function AerisPage() {
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("touchstart", onTouchStart);
+      canvas.removeEventListener("touchmove", onTouchMove);
+      canvas.removeEventListener("touchend", onTouchEnd);
+      canvas.removeEventListener("touchcancel", onTouchCancel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
