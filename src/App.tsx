@@ -1,26 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  Menu,
-  X,
-  Phone,
-  Mail,
-  MapPin,
-  Star,
-  ChevronDown,
-  Building2,
-  Home,
-  KeyRound,
-  Tag,
-  Users,
-  MessageSquareQuote,
-  ShieldCheck,
-  TrendingUp,
-  Clock,
-  Globe,
-  PlusCircle,
-  UserPlus,
-  ArrowUpRight,
-} from "lucide-react";
+import { Menu, X, Phone, Mail, MapPin, Star, ChevronDown, Home, KeyRound, Tag, Users, MessageSquareQuote, ShieldCheck, TrendingUp, Clock, Globe, PlusCircle, UserPlus, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getListingPage } from "@/data/listings";
@@ -28,875 +7,220 @@ import ListingDetail from "@/components/ListingDetail";
 import ReviewsPage from "@/components/ReviewsPage";
 import Reveal from "@/components/Reveal";
 import CountUp from "@/components/CountUp";
-import Hero3D from "@/components/Hero3D";
+import DiveHero from "@/components/DiveHero";
+import { useLang, LanguageSwitcher } from "@/lib/i18n";
 import AddPostForm from "@/components/AddPostForm";
 import SignUpPage from "@/components/SignUpPage";
+import PolicyPage from "@/components/PolicyPage";
+import CookieConsent from "@/components/CookieConsent";
 import Marquee from "@/components/Marquee";
-
+import { Logo, PhotoWatermark, SiteWatermark } from "@/components/Logo";
 type MenuItem = { label: string; children?: string[] };
-
 const NAV: MenuItem[] = [
-  {
-    label: "Buy",
-    children: [
-      "Houses for sale",
-      "New listings",
-      "Open houses",
-      "Recently sold",
-      "Duplexes",
-      "Bungalows",
-      "Terraces",
-      "Land & plots",
-      "Commercial",
-      "Bodija",
-      "Jericho GRA",
-      "Akobo",
-      "Oluyole Estate",
-      "Alalubosa GRA",
-    ],
-  },
-  {
-    label: "Rent",
-    children: [
-      "Apartments for rent",
-      "Houses for rent",
-      "Short-let stays",
-      "Rooms for rent",
-      "Under ₦1M / year",
-      "₦1M – ₦3M / year",
-      "₦3M – ₦6M / year",
-      "₦6M+ / year",
-      "Rent affordability",
-      "Tenancy agreement",
-      "Moving checklist",
-    ],
-  },
-  {
-    label: "Sell",
-    children: [
-      "List your property",
-      "Request a valuation",
-      "Seller guide",
-      "Pricing your home",
-      "Photography service",
-      "Featured listings",
-      "Market reports",
-    ],
-  },
-  {
-    label: "Agents",
-    children: [
-      "Find an agent",
-      "Agent directory",
-      "Partner with us",
-      "Careers",
-      "Become an agent",
-      "Agent training",
-    ],
-  },
-  {
-    label: "Resources",
-    children: [
-      "Buying guide",
-      "Renting guide",
-      "Selling guide",
-      "Neighbourhood guides",
-      "Mortgage calculator",
-      "Stamp duty estimator",
-      "Market trends",
-    ],
-  },
-  {
-    label: "Contact",
-    children: [
-      "Contact us",
-      "FAQs",
-      "Report a listing",
-      "Give feedback",
-      "About Afoluxhomes",
-      "Our office",
-    ],
-  },
+  { label: "Buy", children: ["Houses for sale","New listings","Open houses","Recently sold","Duplexes","Bungalows","Terraces","Land & plots","Commercial","Bodija","Jericho GRA","Akobo","Oluyole Estate","Alalubosa GRA"] },
+  { label: "Rent", children: ["Apartments for rent","Houses for rent","Short-let stays","Rooms for rent","Under \u20a61M / year","\u20a61M \u2013 \u20a63M / year","\u20a63M \u2013 \u20a66M / year","\u20a66M+ / year","Rent affordability","Tenancy agreement","Moving checklist"] },
+  { label: "Sell", children: ["List your property","Request a valuation","Seller guide","Pricing your home","Photography service","Featured listings","Market reports"] },
+  { label: "Agents", children: ["Find an agent","Agent directory","Partner with us","Careers","Become an agent","Agent training"] },
+  { label: "Resources", children: ["Buying guide","Renting guide","Selling guide","Neighbourhood guides","Mortgage calculator","Stamp duty estimator","Market trends"] },
+  { label: "Contact", children: ["Contact us","FAQs","Report a listing","Give feedback","About Afoluxhomes","Our office"] },
 ];
-
 const REGIONS = ["UAE", "London", "USA", "Abuja", "Lagos"];
-
 const FEATURED = [
-  {
-    id: "f1",
-    title: "4-Bedroom Detached Duplex",
-    area: "Jericho GRA, Ibadan",
-    price: "₦95,000,000",
-    beds: 4,
-    baths: 4,
-    image:
-      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80",
-    tag: "For Sale",
-  },
-  {
-    id: "f2",
-    title: "2-Bedroom Serviced Apartment",
-    area: "Bodija, Ibadan",
-    price: "₦2,400,000 / year",
-    beds: 2,
-    baths: 2,
-    image:
-      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80",
-    tag: "For Rent",
-  },
-  {
-    id: "f3",
-    title: "3-Bedroom Bungalow with Garden",
-    area: "Akobo, Ibadan",
-    price: "₦48,500,000",
-    beds: 3,
-    baths: 3,
-    image:
-      "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=900&q=80",
-    tag: "New",
-  },
+  { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "\u20a695,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80", tag: "For Sale" },
+  { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "\u20a62,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80", tag: "For Rent" },
+  { id: "f3", title: "3-Bedroom Bungalow with Garden", area: "Akobo, Ibadan", price: "\u20a648,500,000", beds: 3, baths: 3, image: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=900&q=80", tag: "New" },
 ];
-
-const STATS = [
-  { icon: Home, label: "Listings live", to: 1240, suffix: "+" },
-  { icon: Users, label: "Happy clients", to: 3800, suffix: "+" },
-  { icon: ShieldCheck, label: "Verified titles", to: 100, suffix: "%" },
-  { icon: Clock, label: "Avg. days to sell", to: 21, suffix: "" },
+const STATS_RAW = [
+  { icon: Home, key: "listingsLive", to: 1240, suffix: "+" },
+  { icon: Users, key: "happyClients", to: 3800, suffix: "+" },
+  { icon: ShieldCheck, key: "verifiedTitles", to: 100, suffix: "%" },
+  { icon: Clock, key: "avgSell", to: 21, suffix: "" },
 ];
-
 export default function App() {
+  const { t } = useLang();
+  const STATS = STATS_RAW.map((s) => ({ ...s, label: t(s.key) }));
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [showReviews, setShowReviews] = useState(false);
   const [showAddPost, setShowAddPost] = useState(false);
-  const [showSignup, setShowSignup] = useState(() =>
-    window.location.hash.includes("access_token="),
-  );
+  const [showSignup, setShowSignup] = useState(() => window.location.hash.includes("access_token="));
   const [query, setQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
-
+  const [policy, setPolicy] = useState<null|"privacy"|"terms"|"cookies"|"refund"|"dmca">(null);
+  const openPolicy=(k:typeof policy)=>{reset();setPolicy(k);requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"smooth"}))};
+  const [notFound, setNotFound] = useState(() => ["/404", "/not-found"].includes(window.location.pathname));
+  useEffect(() => { const f = () => setScrolled(window.scrollY > 12); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpenMenu(null); setMobileOpen(false); } }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, []);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenMenu(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  function openDetail(label: string) {
-    if (label === "List your property") {
-      openAddPost();
-      return;
-    }
-    setDetail(label);
-    setShowReviews(false);
-    setShowAddPost(false);
-    setShowSignup(false);
-    setOpenMenu(null);
-    setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function openAddPost() {
-    setShowAddPost(true);
-    setDetail(null);
-    setShowReviews(false);
-    setShowSignup(false);
-    setOpenMenu(null);
-    setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function openReviews() {
-    setShowReviews(true);
-    setDetail(null);
-    setShowAddPost(false);
-    setShowSignup(false);
-    setOpenMenu(null);
-    setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function openSignup() {
-    setShowSignup(true);
-    setDetail(null);
-    setShowReviews(false);
-    setShowAddPost(false);
-    setOpenMenu(null);
-    setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function goHome() {
-    setDetail(null);
-    setShowReviews(false);
-    setShowAddPost(false);
-    setShowSignup(false);
-    setOpenMenu(null);
-    setMobileOpen(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
+    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
+    document.title = title;
+  }, [policy, detail, showSignup, showAddPost, showReviews, notFound]);
+  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setShowSignup(false); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
+  function openDetail(label: string) { if (label === "List your property") return openAddPost(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openAddPost() { reset(); setShowAddPost(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openReviews() { reset(); setShowReviews(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openSignup() { reset(); setShowSignup(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function goHome() { reset(); if (window.location.pathname !== "/") window.history.pushState({}, "", "/"); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   const activeDetail = detail ? getListingPage(detail) : undefined;
-
+  const activeItem = NAV.find((n) => n.label === openMenu);
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-900">
-      <header className="sticky top-0 z-40">
-        <div className="bg-stone-950 text-stone-300">
+    <div className="relative min-h-screen overflow-x-clip bg-[#080707] text-stone-200">
+      <SiteWatermark /><CookieConsent onOpenCookies={()=>openPolicy("cookies")} />
+      <header className="sticky top-0 z-50">
+        <div className="border-b border-amber-400/15 bg-black text-stone-400">
           <div className="mx-auto flex max-w-7xl flex-col items-center gap-1 px-4 py-2 text-xs sm:flex-row sm:justify-between sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2">
-              <Globe size={14} className="text-amber-400" />
-              <span className="font-medium tracking-wide">We serve</span>
-              <span className="hidden text-stone-500 sm:inline">
-                — global reach, local expertise
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-              {REGIONS.map((r) => (
-                <button
-                  key={r}
-                  onClick={() => openDetail(r)}
-                  className="rounded-full px-2 py-0.5 font-medium text-stone-400 transition-colors hover:bg-stone-800 hover:text-amber-300"
-                >
-                  {r}
-                </button>
-              ))}
-              <span className="hidden h-3 w-px bg-stone-700 sm:inline" />
-              <button
-                onClick={openSignup}
-                className="flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 font-semibold text-stone-950 transition-colors hover:bg-amber-400"
-              >
-                <UserPlus size={12} />
-                Sign up
-              </button>
+            <div className="flex items-center gap-2"><Globe size={14} className="text-amber-400" /><span className="font-medium tracking-wide">{t("weServe")}</span><span className="hidden text-stone-300 sm:inline">\u2014 global reach, local expertise</span></div>
+            <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
+              {REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full px-2.5 py-1 font-medium text-stone-400 transition hover:bg-white/5 hover:text-amber-300">{r}</button>)}
+              <span className="mx-1 hidden h-3 w-px bg-stone-700 sm:inline" />
+              <a href="tel:+2348165485698" className="hidden items-center gap-1.5 px-2 py-1 font-semibold text-amber-300 hover:text-amber-100 md:flex"><Phone size={13} /> +234 816 548 5698</a>
+              <LanguageSwitcher />
+              <button onClick={openSignup} className="ml-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-1 font-bold text-black transition hover:brightness-110"><UserPlus size={12} /> {t("signUp")}</button>
             </div>
           </div>
         </div>
-
-        <div
-          className={cn(
-            "border-b transition-all duration-500",
-            scrolled
-              ? "border-stone-200 bg-stone-50/95 py-0 shadow-sm backdrop-blur"
-              : "border-transparent bg-stone-50/80 py-1 backdrop-blur",
-          )}
-        >
-          <div
-            className={cn(
-              "mx-auto flex max-w-7xl items-center gap-4 px-4 transition-all duration-500 sm:px-6 lg:px-8",
-              scrolled ? "py-2" : "py-3",
-            )}
-          >
-            <button
-              onClick={goHome}
-              className="flex items-center gap-2 transition-transform duration-300 hover:scale-105"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-950 text-amber-400">
-                <Building2 size={20} />
-              </span>
-              <span className="font-serif text-xl font-bold tracking-tight text-stone-950">
-                Afolux<span className="text-amber-600">homes</span>
-              </span>
-            </button>
-
-            <nav className="ml-4 hidden items-center gap-1 lg:flex">
+        <div className={cn("border-b border-amber-400/15 bg-[#0a0908]/95 backdrop-blur-xl transition-all duration-500", scrolled && "shadow-[0_10px_40px_rgba(0,0,0,.6)]")}>
+          <div className={cn("mx-auto flex max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8 transition-all duration-500", scrolled ? "py-2" : "py-3.5")}>
+            <Logo onClick={goHome} />
+            <nav aria-label="Primary" className="ml-5 hidden items-center gap-0.5 lg:flex" onMouseLeave={() => setOpenMenu(null)}>
               {NAV.map((item) => (
-                <div key={item.label} className="relative">
-                  <button
-                    onClick={() =>
-                      setOpenMenu((v) => (v === item.label ? null : item.label))
-                    }
-                    aria-expanded={openMenu === item.label}
-                    className={cn(
-                      "flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                      openMenu === item.label
-                        ? "bg-stone-900 text-amber-300"
-                        : "text-stone-700 hover:bg-stone-200",
-                    )}
-                  >
-                    {item.label}
-                    <ChevronDown
-                      size={14}
-                      className={cn(
-                        "transition-transform duration-200",
-                        openMenu === item.label && "rotate-180",
-                      )}
-                    />
-                  </button>
-
-                  {openMenu === item.label && item.children && (
-                    <>
-                      <button
-                        aria-hidden
-                        tabIndex={-1}
-                        onClick={() => setOpenMenu(null)}
-                        className="fixed inset-0 z-40 cursor-default"
-                      />
-                      <div className="absolute left-0 top-full z-50 mt-1 w-72 origin-top overflow-hidden rounded-xl border border-stone-200 bg-white shadow-2xl animate-in fade-in slide-in-from-top-2 zoom-in-95 duration-200">
-                        <div className="max-h-80 overflow-y-auto overscroll-contain p-2">
-                          {item.children.map((child, idx) => (
-                            <button
-                              key={child}
-                              onClick={() => openDetail(child)}
-                              style={{ animationDelay: `${idx * 25}ms` }}
-                              className="block w-full rounded-md px-3 py-2 text-left text-sm text-stone-700 transition-colors hover:bg-amber-50 hover:text-amber-700 animate-in fade-in slide-in-from-left-1 duration-200 fill-mode-both"
-                            >
-                              {child}
-                            </button>
-                          ))}
-                        </div>
-                        {(item.label === "Buy" ||
-                          item.label === "Rent" ||
-                          item.label === "Sell") && (
-                          <div className="border-t border-stone-100 bg-amber-50/60 p-2">
-                            <button
-                              onClick={openAddPost}
-                              className="flex w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-3 py-2 text-sm font-semibold text-amber-300 transition-transform hover:scale-105 hover:bg-stone-800"
-                            >
-                              <PlusCircle size={15} />
-                              List a property
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
+                <button key={item.label} onMouseEnter={() => setOpenMenu(item.label)} onClick={() => setOpenMenu(openMenu === item.label ? null : item.label)} aria-expanded={openMenu === item.label} className={cn("group relative flex items-center gap-1 rounded-full px-3 py-2 text-[12px] font-bold uppercase tracking-[0.1em] transition xl:px-3.5 xl:text-[13px] xl:tracking-[0.14em]", openMenu === item.label ? "text-amber-300" : "text-stone-300 hover:text-amber-200")}>
+                  {item.label}<ChevronDown size={14} className={cn("transition-transform duration-300", openMenu === item.label && "rotate-180")} />
+                  <span className={cn("absolute inset-x-3.5 -bottom-[13px] h-px bg-gradient-to-r from-transparent via-amber-400 to-transparent transition-opacity", openMenu === item.label ? "opacity-100" : "opacity-0")} />
+                </button>
               ))}
             </nav>
-
             <div className="ml-auto hidden items-center gap-2 md:flex">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={openReviews}
-                className="border-stone-300 text-stone-700 transition-transform hover:scale-105 hover:bg-stone-100"
-              >
-                <Star size={15} className="mr-1 fill-amber-400 text-amber-400" />
-                Reviews
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={openSignup}
-                className="border-stone-300 text-stone-700 transition-transform hover:scale-105 hover:bg-stone-100"
-              >
-                <UserPlus size={15} className="mr-1" />
-                Sign up
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={openAddPost}
-                className="border-stone-300 text-stone-700 transition-transform hover:scale-105 hover:bg-stone-100"
-              >
-                <PlusCircle size={15} className="mr-1" />
-                List a property
-              </Button>
-              <a href="tel:+2348165485698">
-                <Button
-                  size="sm"
-                  className="bg-stone-950 text-amber-300 transition-transform hover:scale-105 hover:bg-stone-800"
-                >
-                  <Phone size={15} className="mr-1" />
-                  Call an agent
-                </Button>
-              </a>
+              <Button variant="outline" size="sm" onClick={openReviews}><Star size={15} className="mr-1 fill-amber-400 text-amber-400" /> Reviews</Button>
+              <Button size="sm" onClick={openAddPost}><PlusCircle size={15} className="mr-1" /> {t("listProperty")}</Button>
+              <a href="tel:+2348165485698" className="hidden xl:block"><Button size="sm" variant="outline"><Phone size={15} className="mr-1" /> Call an agent</Button></a>
             </div>
-
-            <button
-              className="ml-auto rounded-md p-2 text-stone-700 transition-colors hover:bg-stone-200 lg:hidden"
-              onClick={() => {
-                setMobileOpen((v) => !v);
-                setOpenMenu(null);
-              }}
-              aria-expanded={mobileOpen}
-              aria-controls={mobileOpen ? "mobile-menu" : undefined}
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-            >
-              {mobileOpen ? <X size={22} /> : <Menu size={22} />}
-            </button>
+            <button className="ml-auto rounded-full border border-amber-400/30 p-2.5 text-amber-200 transition hover:bg-white/5 lg:hidden" onClick={() => { setMobileOpen((v) => !v); setOpenMenu(null); }} aria-expanded={mobileOpen} aria-controls={mobileOpen ? "mobile-menu" : undefined} aria-label={mobileOpen ? "Close menu" : "Open menu"}>{mobileOpen ? <X size={22} /> : <Menu size={22} />}</button>
           </div>
-
-          {mobileOpen && (
-            <div
-              id="mobile-menu"
-              className="max-h-[70vh] overflow-y-auto overscroll-contain border-t border-stone-200 bg-white px-4 py-3 lg:hidden animate-in fade-in slide-in-from-top-2 duration-200"
-            >
-              <div className="mb-3 rounded-lg bg-stone-100 p-3">
-                <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-stone-700">
-                  <Globe size={13} /> We serve
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {REGIONS.map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => openDetail(r)}
-                      className="rounded-full border border-stone-300 bg-white px-3 py-1 text-sm font-medium text-stone-700 transition-colors hover:bg-stone-200"
-                    >
-                      {r}
-                    </button>
-                  ))}
+          {activeItem?.children && (
+            <div className="relative hidden lg:block" onMouseEnter={() => setOpenMenu(activeItem.label)} onMouseLeave={() => setOpenMenu(null)}>
+              <div key={activeItem.label} className="absolute inset-x-0 top-0 z-50 animate-[slidein_.25s_ease_both] border-b border-amber-400/20 bg-[#0c0b09]/98 shadow-[0_40px_80px_rgba(0,0,0,.7)] backdrop-blur-2xl">
+                <div className="pointer-events-none absolute inset-0 opacity-[0.07] bg-[radial-gradient(circle_at_20%_0%,#f5c542,transparent_45%)]" />
+                <div className="relative mx-auto grid max-w-7xl grid-cols-[260px_1fr] gap-10 px-6 py-8 lg:px-8">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.34em] text-amber-500">Afoluxhomes</p>
+                    <p className="mt-2 font-serif text-3xl font-bold capitalize text-white">{activeItem.label}</p>
+                    <p className="mt-2 text-sm leading-6 text-stone-400">Verified listings and local experts across Ibadan \u2014 and beyond.</p>
+                    <img src="/logo/afolux-logo.jpg" alt="AFOLUXHOMES logo" className="mt-5 h-24 w-24 rounded-2xl object-cover ring-1 ring-amber-400/40" />
+                    {(activeItem.label === "Buy" || activeItem.label === "Rent" || activeItem.label === "Sell") && (<button onClick={openAddPost} className="mt-5 flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-4 py-2.5 text-sm font-bold text-black transition hover:brightness-110"><PlusCircle size={15} /> List a property</button>)}
+                  </div>
+                  <div className="grid grid-cols-3 gap-x-6 gap-y-1 xl:grid-cols-4">
+                    {activeItem.children.map((child, idx) => (<button key={child} onClick={() => openDetail(child)} style={{ animationDelay: `${idx * 28}ms` }} className="group flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-stone-300 transition animate-[wordin_.35s_ease_both] hover:bg-amber-400/10 hover:text-amber-200">{child}<ArrowUpRight size={14} className="shrink-0 text-amber-400 opacity-0 transition group-hover:opacity-100" /></button>))}
+                  </div>
                 </div>
               </div>
-
-              <button
-                onClick={openSignup}
-                className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-3 py-2.5 text-sm font-semibold text-amber-300 transition-transform hover:scale-105 hover:bg-stone-800"
-              >
-                <UserPlus size={16} />
-                Sign up
-              </button>
-
-              <button
-                onClick={openAddPost}
-                className="mb-2 flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-3 py-2.5 text-sm font-semibold text-stone-950 transition-transform hover:scale-105 hover:bg-amber-400"
-              >
-                <PlusCircle size={16} />
-                List a property
-              </button>
-
-              <button
-                onClick={openReviews}
-                className="mb-2 flex w-full items-center gap-2 rounded-md bg-stone-100 px-3 py-2 text-sm font-medium text-stone-700"
-              >
-                <Star size={15} className="fill-amber-400 text-amber-400" />
-                Client reviews
-              </button>
+            </div>
+          )}
+          {mobileOpen && (
+            <div id="mobile-menu" className="max-h-[74vh] overflow-y-auto overscroll-contain border-t border-amber-400/15 bg-[#0c0b09] px-4 py-4 lg:hidden animate-in">
+              <div className="mb-3 rounded-2xl border border-amber-400/20 bg-white/[0.03] p-3">
+                <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-amber-300"><Globe size={13} /> We serve</p>
+                <div className="flex flex-wrap gap-2">{REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full border border-stone-700 px-3 py-1 text-sm text-stone-300 hover:border-amber-400 hover:text-amber-300">{r}</button>)}</div>
+              </div>
+              <button onClick={openSignup} className="mb-2 flex w-full items-center justify-center gap-2 rounded-full bg-stone-800 px-3 py-3 text-sm font-bold text-amber-200 ring-1 ring-amber-400/30"><UserPlus size={16} /> Sign up</button>
+              <button onClick={openAddPost} className="mb-2 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-3 text-sm font-bold text-black"><PlusCircle size={16} /> List a property</button>
+              <a href="tel:+2348165485698" className="mb-2 flex w-full items-center justify-center gap-2 rounded-full border border-stone-700 px-3 py-3 text-sm font-semibold text-stone-200"><Phone size={16} className="text-amber-300" /> Call +234 816 548 5698</a>
+              <button onClick={openReviews} className="mb-3 flex w-full items-center gap-2 rounded-full bg-white/[0.04] px-3 py-3 text-sm font-medium text-stone-200 ring-1 ring-white/10"><Star size={15} className="fill-amber-400 text-amber-400" /> Client reviews</button>
               {NAV.map((item) => (
-                <div key={item.label} className="mb-1 border-b border-stone-100">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenMenu((current) =>
-                        current === item.label ? null : item.label,
-                      )
-                    }
-                    aria-expanded={openMenu === item.label}
-                    aria-controls={
-                      openMenu === item.label
-                        ? `mobile-${item.label.toLowerCase()}`
-                        : undefined
-                    }
-                    className="flex w-full items-center justify-between rounded-md px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900"
-                  >
-                    {item.label}
-                    <ChevronDown
-                      size={16}
-                      className={cn(
-                        "transition-transform duration-200",
-                        openMenu === item.label && "rotate-180",
-                      )}
-                    />
-                  </button>
-                  {openMenu === item.label && item.children && (
-                    <div
-                      id={`mobile-${item.label.toLowerCase()}`}
-                      className="pb-2 pl-2 animate-in fade-in slide-in-from-top-1 duration-200"
-                    >
-                      {item.children.map((child) => (
-                        <button
-                          key={child}
-                          onClick={() => openDetail(child)}
-                          className="block w-full rounded-md px-3 py-2 text-left text-sm text-stone-700 transition-colors hover:bg-amber-50 hover:text-amber-700"
-                        >
-                          {child}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                <div key={item.label} className="mb-1 border-b border-white/[0.06]">
+                  <button type="button" onClick={() => setOpenMenu((c) => (c === item.label ? null : item.label))} aria-expanded={openMenu === item.label} className="flex w-full items-center justify-between rounded-md px-3 py-3 text-left text-xs font-bold uppercase tracking-[0.18em] text-stone-400 hover:text-amber-200">{item.label}<ChevronDown size={16} className={cn("transition-transform", openMenu === item.label && "rotate-180")} /></button>
+                  {openMenu === item.label && item.children && <div className="pb-2 pl-2 animate-in">{item.children.map((child) => <button key={child} onClick={() => openDetail(child)} className="block w-full rounded-md px-3 py-2 text-left text-sm text-stone-300 hover:bg-amber-400/10 hover:text-amber-200">{child}</button>)}</div>}
                 </div>
               ))}
             </div>
           )}
         </div>
       </header>
-
-      {showSignup ? (
-        <SignUpPage onBack={goHome} />
-      ) : showAddPost ? (
-        <AddPostForm onBack={goHome} />
-      ) : showReviews ? (
-        <ReviewsPage onBack={goHome} />
-      ) : activeDetail ? (
-        <ListingDetail
-          content={activeDetail}
-          onBack={goHome}
-          onOpenReviews={openReviews}
-        />
+      <div className="relative z-10">
+      {notFound ? (
+        <main className="mx-auto max-w-3xl px-4 py-28 text-center">
+          <img src="/logo/afolux-logo.jpg" alt="AFOLUXHOMES logo" className="mx-auto h-28 w-28 rounded-3xl object-cover ring-1 ring-amber-400/40" />
+          <p className="mt-8 text-xs font-bold uppercase tracking-[0.34em] text-amber-400">404 \u2014 Page not found</p>
+          <h1 className="mt-3 font-serif text-4xl font-bold text-white">This home isn\u2019t on our street.</h1>
+          <p className="mt-3 text-stone-400">The page you\u2019re looking for may have moved. Head back home or talk to a local expert.</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3"><Button onClick={goHome}>Back to home</Button><a href="tel:+2348165485698"><Button variant="outline"><Phone size={15} className="mr-2" /> +234 816 548 5698</Button></a></div>
+        </main>
+      ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showAddPost ? <AddPostForm onBack={goHome} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
+        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} />
       ) : (
         <>
-          <Hero3D
-            query={query}
-            setQuery={setQuery}
-            onSearch={() => openDetail(query.trim() || "Houses for sale")}
-            onArea={openDetail}
-            onList={openAddPost}
-          />
-
+          <DiveHero onList={openAddPost} />
+          <section id="dive-search" aria-label={t("search")} className="border-b border-amber-400/15 bg-[#080707] px-4 py-6 sm:px-6 lg:px-8">
+            <form onSubmit={(e) => { e.preventDefault(); openDetail(query.trim() || "Houses for sale"); }} className="mx-auto flex max-w-3xl items-center gap-2 rounded-full border border-amber-300/30 bg-black/60 p-2 backdrop-blur focus-within:border-amber-300/70">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPh")} aria-label={t("search")} className="w-full min-w-0 bg-transparent px-3 text-sm text-white placeholder:text-stone-300 outline-none" />
+              <button type="submit" className="shrink-0 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-5 py-2.5 text-sm font-bold text-black">{t("search")}</button>
+            </form>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">{["Bodija", "Jericho GRA", "Akobo", "Oluyole Estate"].map((a) => <button key={a} onClick={() => openDetail(a)} className="rounded-full border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-stone-200 hover:border-amber-300 hover:text-amber-200">{a}</button>)}</div>
+          </section>
           <Marquee />
-
-          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <Reveal>
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
-                What we do
-              </p>
-              <h2 className="mt-3 max-w-2xl font-serif text-3xl font-bold leading-tight text-stone-950 sm:text-4xl">
-                A full-service property house for Ibadan and beyond
-              </h2>
-            </Reveal>
+          <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+            <Reveal><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("whatWeDo")}</p><h2 className="mt-3 max-w-2xl font-serif text-3xl font-bold leading-tight text-white sm:text-5xl">{t("fullService")}</h2></Reveal>
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { icon: Home, label: "Buy a home", key: "Houses for sale" },
-                { icon: KeyRound, label: "Rent a home", key: "Apartments for rent" },
-                { icon: Tag, label: "Sell your home", key: "List your property" },
-                { icon: Users, label: "Find an agent", key: "Find an agent" },
-              ].map((c, i) => (
-                <Reveal key={c.label} delay={i * 90}>
-                  <button
-                    onClick={() => openDetail(c.key)}
-                    className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-5 text-left shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg"
-                  >
-                    <span className="flex items-center gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-stone-950 text-amber-400 transition-all duration-300 group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-stone-950">
-                        <c.icon size={20} />
-                      </span>
-                      <span className="font-semibold text-stone-800">
-                        {c.label}
-                      </span>
-                    </span>
-                    <ArrowUpRight
-                      size={18}
-                      className="text-stone-300 transition-all duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-amber-600"
-                    />
-                  </button>
-                </Reveal>
-              ))}
+              {[ { icon: Home, label: t("buyHome"), key: "Houses for sale" }, { icon: KeyRound, label: t("rentHome"), key: "Apartments for rent" }, { icon: Tag, label: t("sellHome"), key: "List your property" }, { icon: Users, label: t("findAgent"), key: "Find an agent" }].map((c, i) => (<Reveal key={c.label} delay={i * 90}><button onClick={() => openDetail(c.key)} className="group flex w-full items-center justify-between gap-3 rounded-3xl border border-amber-400/15 bg-white/[0.03] p-6 text-left transition-all duration-300 hover:-translate-y-1.5 hover:border-amber-400/50 hover:bg-amber-400/[0.06] hover:shadow-[0_24px_60px_rgba(217,164,65,.15)]"><span className="flex items-center gap-3.5"><span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-amber-300 text-black transition group-hover:scale-110"><c.icon size={20} /></span><span className="font-semibold text-stone-100">{c.label}</span></span><ArrowUpRight size={18} className="text-stone-300 transition group-hover:text-amber-300" /></button></Reveal>))}
             </div>
           </section>
-
-          <section className="border-y border-stone-200 bg-stone-950">
-            <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
-              {STATS.map((s, i) => (
-                <Reveal key={s.label} delay={i * 100}>
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-stone-800 text-amber-400">
-                      <s.icon size={20} />
-                    </span>
-                    <div>
-                      <p className="font-serif text-2xl font-bold text-white">
-                        <CountUp to={s.to} suffix={s.suffix} />
-                      </p>
-                      <p className="text-sm text-stone-400">{s.label}</p>
-                    </div>
-                  </div>
-                </Reveal>
-              ))}
+          <section className="relative overflow-hidden border-y border-amber-400/15 bg-black">
+            <img aria-hidden src="/logo/afolux-logo.jpg" alt="" className="pointer-events-none absolute -right-16 top-1/2 h-72 w-72 -translate-y-1/2 rounded-full object-cover opacity-[0.07]" />
+            <div className="relative mx-auto grid max-w-7xl grid-cols-2 gap-8 px-4 py-16 sm:px-6 lg:grid-cols-4 lg:px-8">
+              {STATS.map((s, i) => (<Reveal key={s.label} delay={i * 100}><div className="flex items-center gap-3.5"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-400/10 text-amber-300"><s.icon size={20} /></span><div><p className="font-serif text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-amber-400"><CountUp to={s.to} suffix={s.suffix} /></p><p className="text-sm text-stone-400">{s.label}</p></div></div></Reveal>))}
             </div>
           </section>
-
-          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <Reveal>
-              <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
-                    Portfolio
-                  </p>
-                  <h2 className="mt-3 font-serif text-3xl font-bold text-stone-950 sm:text-4xl">
-                    Featured properties
-                  </h2>
-                  <p className="mt-2 text-stone-500">
-                    Hand-picked homes across Ibadan
-                  </p>
-                </div>
-                <button
-                  onClick={() => openDetail("New listings")}
-                  className="group inline-flex items-center gap-1 text-sm font-semibold text-stone-900 transition-colors hover:text-amber-600"
-                >
-                  View all
-                  <ArrowUpRight
-                    size={16}
-                    className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  />
-                </button>
-              </div>
-            </Reveal>
-
+          <section id="featured" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+            <Reveal><div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("portfolio")}</p><h2 className="mt-3 font-serif text-3xl font-bold text-white sm:text-5xl">{t("featured")}</h2><p className="mt-2 text-stone-400">{t("handpicked")}</p></div><button onClick={() => openDetail("New listings")} className="group inline-flex items-center gap-1 text-sm font-bold text-amber-300 hover:text-amber-100">View all<ArrowUpRight size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button></div></Reveal>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURED.map((p, i) => (
-                <Reveal key={p.id} delay={i * 120}>
-                  <article className="group h-full overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl">
-                    <div className="relative h-64 overflow-hidden">
-                      <img
-                        src={p.image}
-                        alt={p.title}
-                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-stone-950/70 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
-                      <span className="absolute left-4 top-4 rounded-full bg-stone-950/85 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-300 backdrop-blur">
-                        {p.tag}
-                      </span>
-                      <span className="absolute bottom-4 left-4 translate-y-3 font-serif text-xl font-bold text-white opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
-                        {p.price}
-                      </span>
-                    </div>
-                    <div className="p-5">
-                      <p className="font-serif text-xl font-bold text-stone-950">
-                        {p.price}
-                      </p>
-                      <p className="mt-1 font-medium text-stone-800">
-                        {p.title}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1 text-sm text-stone-500">
-                        <MapPin size={13} />
-                        {p.area}
-                      </p>
-                      <div className="mt-4 flex items-center gap-4 border-t border-stone-100 pt-4 text-sm text-stone-600">
-                        <span>{p.beds} beds</span>
-                        <span className="h-3 w-px bg-stone-200" />
-                        <span>{p.baths} baths</span>
-                      </div>
-                    </div>
-                  </article>
-                </Reveal>
-              ))}
+              {FEATURED.map((p, i) => (<Reveal key={p.id} delay={i * 120}><article className="group h-full overflow-hidden rounded-[1.6rem] border border-amber-400/15 bg-[#111009] transition-all duration-500 hover:-translate-y-2 hover:border-amber-400/45 hover:shadow-[0_30px_70px_rgba(0,0,0,.65)]"><div className="relative h-64 overflow-hidden"><img src={p.image} alt={p.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" /><div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-70" /><PhotoWatermark /><span className="absolute left-4 top-4 z-30 rounded-full bg-black/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-300 ring-1 ring-amber-300/40 backdrop-blur">{p.tag}</span><span className="absolute bottom-4 left-4 z-30 font-serif text-xl font-bold text-white">{p.price}</span></div><div className="p-6"><p className="mt-1 font-semibold text-stone-100">{p.title}</p><p className="mt-1.5 flex items-center gap-1 text-sm text-stone-400"><MapPin size={13} className="text-amber-400" />{p.area}</p><div className="mt-5 flex items-center gap-4 border-t border-white/[0.07] pt-4 text-sm text-stone-400"><span>{p.beds} beds</span><span className="h-3 w-px bg-stone-700" /><span>{p.baths} baths</span></div></div></article></Reveal>))}
             </div>
           </section>
-
-          <section className="border-y border-stone-200 bg-white">
-            <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-              <Reveal>
-                <div className="flex items-start gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-500">
-                    <Star size={22} className="fill-amber-400 text-amber-400" />
-                  </span>
-                  <div>
-                    <p className="font-serif text-lg font-bold text-stone-950">
-                      Rated 4.8 / 5 by Ibadan clients
-                    </p>
-                    <p className="text-sm text-stone-500">
-                      Read real reviews or share your own experience.
-                    </p>
-                  </div>
-                </div>
-              </Reveal>
-              <Reveal delay={120}>
-                <Button
-                  onClick={openReviews}
-                  className="bg-stone-950 text-amber-300 transition-transform hover:scale-105 hover:bg-stone-800"
-                >
-                  <MessageSquareQuote size={16} className="mr-2" />
-                  Read & write reviews
-                </Button>
-              </Reveal>
+          <section className="border-y border-amber-400/15 bg-white/[0.02]">
+            <div className="mx-auto flex max-w-7xl flex-col items-start gap-5 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+              <Reveal><div className="flex items-start gap-3.5"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/10 ring-1 ring-amber-400/30"><Star size={22} className="fill-amber-400 text-amber-400" /></span><div><p className="font-serif text-xl font-bold text-white">{t("ratedTitle")}</p><p className="text-sm text-stone-400">{t("ratedSub")}</p></div></div></Reveal>
+              <Reveal delay={120}><Button onClick={openReviews}><MessageSquareQuote size={16} className="mr-2" />{t("readReviews")}</Button></Reveal>
             </div>
           </section>
-
-          <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-            <Reveal>
-              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
-                Neighbourhoods
-              </p>
-              <h2 className="mt-3 mb-8 font-serif text-3xl font-bold text-stone-950 sm:text-4xl">
-                Explore Ibadan
-              </h2>
-            </Reveal>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {["Bodija", "Jericho GRA", "Akobo", "Oluyole Estate"].map(
-                (a, i) => (
-                  <Reveal key={a} delay={i * 100}>
-                    <button
-                      onClick={() => openDetail(a)}
-                      className="group relative h-56 w-full overflow-hidden rounded-2xl border border-stone-200 shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-xl"
-                    >
-                      <img
-                        src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=800&q=80"
-                        alt={a}
-                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-                      />
-                      <span className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/20 to-transparent transition-opacity duration-500 group-hover:from-amber-900/85" />
-                      <span className="absolute bottom-4 left-4 flex items-center gap-2 font-serif text-lg font-bold text-white">
-                        {a}
-                        <ArrowUpRight
-                          size={16}
-                          className="text-amber-300 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
-                        />
-                      </span>
-                    </button>
-                  </Reveal>
-                ),
-              )}
+          <section id="areas" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+            <Reveal><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("neighbourhoods")}</p><h2 className="mb-10 mt-3 font-serif text-3xl font-bold text-white sm:text-5xl">{t("exploreIbadan")}</h2></Reveal>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {["Bodija", "Jericho GRA", "Akobo", "Oluyole Estate"].map((a, i) => (<Reveal key={a} delay={i * 100}><button onClick={() => openDetail(a)} className="group relative h-60 w-full overflow-hidden rounded-[1.6rem] border border-amber-400/15 text-left transition-all duration-500 hover:-translate-y-1.5 hover:border-amber-400/50 hover:shadow-[0_26px_60px_rgba(0,0,0,.6)]"><img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=800&q=80" alt={`${a} neighbourhood, Ibadan`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" /><span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" /><PhotoWatermark /><span className="absolute bottom-5 left-5 z-30 flex items-center gap-2 font-serif text-xl font-bold text-white">{a}<ArrowUpRight size={17} className="text-amber-300 opacity-0 transition group-hover:opacity-100" /></span></button></Reveal>))}
             </div>
           </section>
-
-          <section className="border-t border-stone-800 bg-stone-950">
-            <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 py-20 text-center sm:px-6 lg:px-8">
-              <Reveal>
-                <TrendingUp size={28} className="text-amber-400" />
-              </Reveal>
-              <Reveal delay={80}>
-                <h2 className="max-w-3xl font-serif text-3xl font-bold text-white sm:text-5xl">
-                  Ready to move? Talk to a local expert.
-                </h2>
-              </Reveal>
-              <Reveal delay={160}>
-                <p className="max-w-xl text-stone-400">
-                  Call, WhatsApp or visit our New Bodija office — we'll help you
-                  buy, rent or sell with confidence.
-                </p>
-              </Reveal>
-              <Reveal delay={240}>
-                <div className="flex flex-wrap justify-center gap-3">
-                  <a href="tel:+2348165485698">
-                    <Button className="bg-amber-500 text-stone-950 transition-transform hover:scale-105 hover:bg-amber-400">
-                      <Phone size={16} className="mr-2" />
-                      +234 816 548 5698
-                    </Button>
-                  </a>
-                  <Button
-                    variant="outline"
-                    onClick={openAddPost}
-                    className="border-stone-700 bg-transparent text-stone-200 transition-transform hover:scale-105 hover:bg-stone-800"
-                  >
-                    <PlusCircle size={16} className="mr-2" />
-                    List a property
-                  </Button>
-                </div>
-              </Reveal>
+          <section className="relative overflow-hidden border-t border-amber-400/20 bg-black">
+            <img aria-hidden src="/logo/afolux-logo.jpg" alt="" className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full object-cover opacity-[0.08]" />
+            <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 py-24 text-center sm:px-6 lg:px-8">
+              <Reveal><TrendingUp size={30} className="text-amber-400" /></Reveal>
+              <Reveal delay={80}><h2 className="max-w-3xl font-serif text-4xl font-bold text-white sm:text-6xl">{t("readyTitle")}</h2></Reveal>
+              <Reveal delay={160}><p className="max-w-xl leading-7 text-stone-400">Call, WhatsApp or visit our New Bodija office \u2014 we\u2019ll help you buy, rent or sell with confidence.</p></Reveal>
+              <Reveal delay={240}><div className="flex flex-wrap justify-center gap-3"><a href="tel:+2348165485698"><Button size="lg"><Phone size={16} className="mr-2" />+234 816 548 5698</Button></a><Button size="lg" variant="outline" onClick={openAddPost}><PlusCircle size={16} className="mr-2" />{t("listProperty")}</Button></div></Reveal>
             </div>
           </section>
-
-          <footer className="border-t border-stone-800 bg-stone-950 text-stone-400">
-            <div className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-4 lg:px-8">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 text-stone-950">
-                    <Building2 size={20} />
-                  </span>
-                  <span className="font-serif text-xl font-bold text-white">
-                    Afolux<span className="text-amber-400">homes</span>
-                  </span>
-                </div>
-                <p className="mt-3 text-sm">
-                  Nigeria's trusted real estate partner for buying, renting and
-                  selling property.
-                </p>
-                <div className="mt-4">
-                  <p className="mb-2 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-amber-400">
-                    <Globe size={13} /> We serve
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {REGIONS.map((r) => (
-                      <button
-                        key={r}
-                        onClick={() => openDetail(r)}
-                        className="rounded-full border border-stone-700 px-2.5 py-0.5 text-xs text-stone-400 transition-colors hover:border-amber-500 hover:text-amber-400"
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-3 font-semibold text-white">Explore</p>
-                <ul className="space-y-2 text-sm">
-                  {[
-                    "Houses for sale",
-                    "Apartments for rent",
-                    "Land & plots",
-                    "Commercial",
-                  ].map((l) => (
-                    <li key={l}>
-                      <button
-                        onClick={() => openDetail(l)}
-                        className="transition-colors hover:text-amber-400"
-                      >
-                        {l}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div>
-                <p className="mb-3 font-semibold text-white">Company</p>
-                <ul className="space-y-2 text-sm">
-                  {["About Afoluxhomes", "Our office", "Careers", "FAQs"].map(
-                    (l) => (
-                      <li key={l}>
-                        <button
-                          onClick={() => openDetail(l)}
-                          className="transition-colors hover:text-amber-400"
-                        >
-                          {l}
-                        </button>
-                      </li>
-                    ),
-                  )}
-                  <li>
-                    <button
-                      onClick={openReviews}
-                      className="transition-colors hover:text-amber-400"
-                    >
-                      Client reviews
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      onClick={openSignup}
-                      className="transition-colors hover:text-amber-400"
-                    >
-                      Sign up
-                    </button>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <p className="mb-3 font-semibold text-white">Contact</p>
-                <ul className="space-y-3 text-sm">
-                  <li>
-                    <a
-                      href="tel:+2348165485698"
-                      className="flex items-center gap-2 transition-colors hover:text-amber-400"
-                    >
-                      <Phone size={15} /> +234 816 548 5698
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href="mailto:afoluxhomes@gmail.com"
-                      className="flex items-center gap-2 transition-colors hover:text-amber-400"
-                    >
-                      <Mail size={15} /> afoluxhomes@gmail.com
-                    </a>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <MapPin size={15} className="mt-0.5 shrink-0" />
-                    <span>
-                      No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija,
-                      Ibadan, Oyo State
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-            <div className="border-t border-stone-800 py-5 text-center text-xs text-stone-500">
-              © {new Date().getFullYear()} Afoluxhomes. All rights reserved.
-            </div>
-          </footer>
         </>
       )}
+      </div>
+      <footer className="relative z-10 overflow-hidden border-t border-amber-400/15 bg-black text-stone-400">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
+          <div>
+            <Logo onClick={goHome} />
+            <p className="mt-4 text-sm leading-6">Nigeria\u2019s trusted real estate partner for buying, renting and selling property.</p>
+            <div className="mt-5"><p className="mb-2 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-amber-400"><Globe size={13} /> We serve</p><div className="flex flex-wrap gap-2">{REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full border border-stone-700 px-2.5 py-1 text-xs transition hover:border-amber-400 hover:text-amber-300">{r}</button>)}</div></div>
+          </div>
+          <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm"> {["Houses for sale", "Apartments for rent", "Land & plots", "Commercial"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}</ul></div>
+          <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Company</p><ul className="space-y-2.5 text-sm"> {["About Afoluxhomes", "Our office", "Careers", "FAQs"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}<li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li></ul></div>
+          <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Contact</p><ul className="space-y-3.5 text-sm"><li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li><li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li><li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-amber-400" /><span>No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State</span></li></ul></div>
+        </div>
+        <div className="border-t border-white/[0.06] px-4 pt-5 pb-2">
+          <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-center text-xs font-semibold">
+            {(["privacy", "terms", "cookies", "refund", "dmca"] as const).map((k) => (<button key={k} onClick={() => openPolicy(k)} className="text-stone-300 underline-offset-4 hover:text-amber-300 hover:underline">{k === "privacy" ? "Privacy policy" : k === "terms" ? "Terms & conditions" : k === "cookies" ? "Cookie policy" : k === "refund" ? "Refund policy" : "DMCA"}</button>))}
+            <a className="text-stone-300 underline-offset-4 hover:text-amber-300 hover:underline" href="mailto:afoluxhomes@gmail.com?subject=Unsubscribe">Unsubscribe</a>
+          </nav>
+          <p className="mt-3 text-center text-xs text-stone-400">Afoluxhomes, No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State, Nigeria.</p>
+        </div>
+        <div className="border-t border-white/[0.06] py-6 text-center text-xs text-stone-300">\u00a9 {new Date().getFullYear()} Afoluxhomes. All rights reserved.</div>
+      </footer>
     </div>
   );
 }
