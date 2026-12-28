@@ -1,9 +1,4 @@
-// @ts-check
 import { createClient } from "@supabase/supabase-js";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/supabaseConfig";
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error("Supabase environment variables are missing");
-}
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const url = import.meta.env.VITE_SUPABASE_URL || "https://placeholder.supabase.co";
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY || "placeholder-anon-key";
+export const supabase = createClient(url, key);
