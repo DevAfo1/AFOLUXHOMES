@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-export const LOGO_SRC = "/logo/afolux-logo.jpg";
+import { LOGO_DATA_URI } from "@/lib/logoData";
+export const LOGO_SRC = LOGO_DATA_URI;
+
 /* --- Shared, one-time transparent-mark generation (fast, cached, non-blocking) --- */
 let cachedMark: string | null = null;
 let markPromise: Promise<string | null> | null = null;
@@ -29,23 +31,25 @@ export function useLogoMark() {
   }, []);
   return url;
 }
+
 export function Logo({ onClick, compact = false }: { onClick?: () => void; compact?: boolean }) {
   const mark = useLogoMark();
   return (
-    <button onClick={onClick} aria-label="Afoluxhomes \u2014 home" className="flex shrink-0 items-center gap-2.5 text-left">
+    <button onClick={onClick} aria-label="Afoluxhomes — home" className="flex shrink-0 items-center gap-2.5 text-left">
       <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-black ring-1 ring-amber-400/50 shadow-[0_0_18px_rgba(217,164,65,.35)]">
         {mark ? <img src={mark} alt="" className="h-9 w-9 object-contain" /> : <img src={LOGO_SRC} alt="AFOLUXHOMES logo" className="h-full w-full object-cover scale-[1.9] translate-y-[18%]" />}
       </span>
       {!compact && (
         <span className="leading-none">
           <span className="block text-[17px] font-extrabold tracking-[0.14em] text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-amber-200">AFOLUXHOMES</span>
-          <span className="mt-1 block text-[9px] font-semibold tracking-[0.32em] text-[#a99c7d]">IBADAN \u00b7 OYO \u00b7 NIGERIA</span>
+          <span className="mt-1 block text-[9px] font-semibold tracking-[0.32em] text-[#a99c7d]">IBADAN · OYO · NIGERIA</span>
         </span>
       )}
     </button>
   );
 }
-/** Overlay watermark on every listing / neighbourhood image \u2014 transparent logo, NO background box. */
+
+/** Overlay watermark on every listing / neighbourhood image — transparent logo, NO background box. */
 export function PhotoWatermark({ label }: { label?: string }) {
   const mark = useLogoMark();
   return (
@@ -57,6 +61,7 @@ export function PhotoWatermark({ label }: { label?: string }) {
     </span>
   );
 }
+
 /**
  * Watermark over the TEXT area (not just a corner): large, faint, transparent gold.
  * pointer-events-none + aria-hidden + low opacity => visible over text/photos,
@@ -72,7 +77,8 @@ export function TextWatermark({ className = "" }: { className?: string }) {
     </span>
   );
 }
-/** Small corner watermark \u2014 transparent, no box, subtle. */
+
+/** Small corner watermark — transparent, no box, subtle. */
 export function SubtleWatermark({ className = "" }: { className?: string }) {
   const mark = useLogoMark();
   return (
@@ -83,6 +89,7 @@ export function SubtleWatermark({ className = "" }: { className?: string }) {
     </span>
   );
 }
+
 /** Fixed, faint gold logo watermark across the whole site background. */
 export function SiteWatermark() {
   const mark = useLogoMark();
