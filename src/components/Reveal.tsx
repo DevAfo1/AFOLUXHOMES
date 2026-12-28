@@ -1,52 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
-
-export default function Reveal({
-  children,
-  delay = 0,
-  className,
-  y = 32,
-}: {
-  children: React.ReactNode;
-  delay?: number;
-  className?: string;
-  y?: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            setShown(true);
-            io.unobserve(e.target);
-          }
-        });
-      },
-      { threshold: 0.15 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  return (
-    <div
-      ref={ref}
-      className={cn(
-        "transition-all duration-1000 ease-out will-change-transform",
-        shown ? "translate-y-0 opacity-100 blur-0" : "opacity-0 blur-sm",
-        className,
-      )}
-      style={{
-        transitionDelay: `${delay}ms`,
-        transform: shown ? "translateY(0)" : `translateY(${y}px)`,
-      }}
-    >
-      {children}
-    </div>
-  );
+import { useEffect, useRef, useState, type ReactNode } from "react";
+export default function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null); const [on, setOn] = useState(false);
+  useEffect(() => { const el = ref.current; if (!el) return; const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); o.disconnect(); } }, { threshold: 0.12 }); o.observe(el); return () => o.disconnect(); }, []);
+  return <div ref={ref} className={className} style={{ opacity: on ? 1 : 0, transform: on ? "none" : "translateY(26px)", transition: `opacity .8s cubic-bezier(.22,1,.36,1) ${delay}ms, transform .8s cubic-bezier(.22,1,.36,1) ${delay}ms` }}>{children}</div>;
 }

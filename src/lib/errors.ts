@@ -4,6 +4,11 @@ export function friendlyError(e: unknown, fallback = "Something went wrong. Plea
   return fallback;
 }
 export function installErrorReporter() {
-  window.addEventListener("error", (ev) => { if (import.meta.env.DEV) console.error(ev.message); });
-  window.addEventListener("unhandledrejection", (ev) => { if (import.meta.env.DEV) console.error(ev.reason); });
+  window.addEventListener("error", (ev) => {
+    // Keep the console clean in production (no debug noise to visitors' tools).
+    if (import.meta.env.DEV) console.error(ev.message);
+  });
+  window.addEventListener("unhandledrejection", (ev) => {
+    if (import.meta.env.DEV) console.error(ev.reason);
+  });
 }

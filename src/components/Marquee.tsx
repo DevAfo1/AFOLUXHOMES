@@ -1,34 +1,12 @@
-import { motion } from "framer-motion";
-
-const ITEMS = [
-  "Luxury Duplexes",
-  "Serviced Apartments",
-  "Land & Plots",
-  "Commercial Space",
-  "Short-lets",
-  "Gated Estates",
-  "Verified Titles",
-  "Diaspora Services",
-];
-
+const ITEMS = ["Bodija", "Jericho GRA", "Akobo", "Oluyole Estate", "Alalubosa GRA", "Verified listings", "Honest pricing", "Local agents"];
 export default function Marquee() {
-  const row = [...ITEMS, ...ITEMS];
   return (
-    <div className="overflow-hidden border-y border-stone-800 bg-stone-950 py-5">
-      <motion.div
-        className="flex w-max items-center gap-10"
-        animate={{ x: ["0%", "-50%"] }}
-        transition={{ duration: 28, repeat: Infinity, ease: "linear" }}
-      >
-        {row.map((item, i) => (
-          <span key={`${item}-${i}`} className="flex items-center gap-10">
-            <span className="font-serif text-2xl font-bold text-stone-500 transition-colors hover:text-amber-400 sm:text-3xl">
-              {item}
-            </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-          </span>
+    <div aria-hidden className="relative overflow-hidden border-y border-amber-400/20 bg-[#0c0b09] py-3.5">
+      <div className="flex w-max animate-[marquee_28s_linear_infinite] gap-10 whitespace-nowrap">
+        {[...ITEMS, ...ITEMS, ...ITEMS, ...ITEMS].map((t, i) => (
+          <span key={i} className="flex items-center gap-10 text-xs font-bold uppercase tracking-[0.3em] text-amber-300/70">{t}<span className="text-amber-500">✦</span></span>
         ))}
-      </motion.div>
+      </div>
     </div>
   );
 }
