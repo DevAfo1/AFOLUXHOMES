@@ -18,7 +18,7 @@ const chapterOf = (i: number) => (i < 17 ? 0 : i < 21 ? 1 : i < 28 ? 2 : 3);
  * (DOM layers instead of WebGL textures: identical visual result, cannot
  * paint black from an incomplete texture, works on every device.)
  */
-export default function DiveHero({ onList }: { onList: () => void }) {
+export default function DiveHero({ onList: _onList }: { onList: () => void }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const layerRefs = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   const imgRefs = [useRef<HTMLImageElement>(null), useRef<HTMLImageElement>(null), useRef<HTMLImageElement>(null)];
@@ -148,7 +148,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
     }
 
     // ---- main loop ----
-    let raf = 0, lastTs = performance.now(), lastT = S.T, lastPreloadCall = 0;
+    let raf = 0, lastTs = performance.now(), lastPreloadCall = 0;
     function frame(ts: number) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
@@ -156,7 +156,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       const rate = Math.abs(S.speed) > Math.abs(target) ? 1.6 : 0.8;
       S.speed += (target - S.speed) * (1 - Math.exp(-rate * dt));
       S.speed = Math.max(-3.2, Math.min(3.2, S.speed));
-      const prevT = S.T; S.T += S.speed * dt;
+      const prevT = S.T; S.T += S.speed * dt; void prevT;
       const vel = Math.abs(S.T - prevT) / Math.max(dt, 0.001);
       const T = S.T, k = Math.floor(T), f = T - k;
       // layers are 100vmax squares centred on the hero. Picture k+1's middle IS
@@ -184,7 +184,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       // a single linear-gradient mask on the vertical axis + box-shadow inset is NOT used.
       // Robust approach: apply the fade with `mask-image: linear-gradient(...)` TWICE via
       // CSS `mask-composite` only where supported, and DROP the composite property entirely
-      // otherwise (default composite is union, which still shows the photo (never blank).
+      // otherwise (default composite is union, which still leaves the photo visible).
       const applyMask = (el: HTMLDivElement | null, slot: number) => {
         if (!el) return;
         const p = insetFor(slot);
@@ -203,7 +203,6 @@ export default function DiveHero({ onList }: { onList: () => void }) {
       // preload 1024s just ahead, throttled to ~1 call per 120ms instead of every frame
       if (ts - lastPreloadCall > 120) { lastPreloadCall = ts; for (let d = -3; d <= 6; d++) void loadTier(centerIdx + d, "u1024"); }
       syncUI(T);
-      lastT = T;
     }
     raf = requestAnimationFrame(frame);
 
@@ -287,7 +286,7 @@ export default function DiveHero({ onList }: { onList: () => void }) {
           </div>
           <div className="flex gap-[clamp(18px,3vw,52px)] max-[759px]:hidden">
             <button className="navlink" onClick={() => document.getElementById("areas")?.scrollIntoView({ behavior: "smooth" })}><span>{t("explore")}</span></button>
-            <button className="navlink" onClick={() => document.getElementById("featured")?.scrollIntoView({ behavior: "smooth" })}><span>{t("featured")}</span></button>
+            <button className="navlink" onClick={() => document.getElementByIdunds("featured")?.scrollIntoView({ behavior: "smooth" })}><span>{t("featured")}</span></button>
           </div>
         </nav>
         <div className="absolute left-1/2 top-[22px] -translate-x-1/2 text-center">
