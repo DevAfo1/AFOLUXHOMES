@@ -1,7 +1,8 @@
-import { ArrowLeft, CheckCircle2, Facebook, KeyRound, Mail, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Facebook, Mail, UserRoundPlus } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import PasskeyPanel from "@/components/PasskeyPanel";
 import { isSupabaseConfigured } from "@/lib/supabaseConfig";
 import { recordSuccess, sanitizeText, sanitizeName } from "@/lib/security";
 
@@ -235,16 +236,20 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
                 </Button>
               </div>
 
-              <div className="mt-5 rounded-lg border border-white/[0.08] bg-[#080707] p-4">
-                <p className="flex items-center gap-2 text-sm font-semibold text-stone-100">
-                  <KeyRound size={16} /> Passkey
-                </p>
-                <p className="mt-1 text-xs leading-5 text-stone-300">
-                  Passkey sign-up is not available until a passkey authentication service is configured for this project.
-                </p>
-              </div>
             </>
           )}
+          <PasskeyPanel
+            onAuthChange={(email) => {
+              if (email) {
+                setVerified(true);
+                setError("");
+                setMessage(`Signed in as ${email}.`);
+              } else {
+                setVerified(false);
+                setMessage("");
+              }
+            }}
+          />
         </section>
       </div>
     </main>
