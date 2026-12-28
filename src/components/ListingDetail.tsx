@@ -29,7 +29,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
   const [editedListings, setEditedListings] = useState<Record<string, PropertyListing>>({});
   const [storageError, setStorageError] = useState("");
   const [listingMedia, setListingMedia] = useState<
-    Record<string, { images: string[]; video: string | null }>
+    Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean }>
   >({});
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
     const createdUrls: string[] = [];
 
     async function loadMedia() {
-      const nextMedia: Record<string, { images: string[]; video: string | null }> = {};
+      const nextMedia: Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean }> = {};
       for (const listing of submittedListings) {
         if (!listing.mediaId) continue;
         const media = await readListingMedia(listing.mediaId);
@@ -60,7 +60,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
         });
         const video = media.video ? URL.createObjectURL(media.video) : null;
         if (video) createdUrls.push(video);
-        nextMedia[listing.id] = { images, video };
+        nextMedia[listing.id] = { images, video, imagesWatermarked: media.imagesWatermarked };
       }
       if (!cancelled) setListingMedia(nextMedia);
     }
@@ -138,6 +138,9 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               const waLink = `https://wa.me/${whatsappNumber(listing.contact)}?text=${encodeURIComponent(
                 `Hello Afoluxhomes, I want to ask about this property: ${listing.title} (${listing.area})`,
               )}`;
+              const media = listingMedia[listing.id];
+              const showOverlayWatermark =
+                Boolean(media?.video) || !media?.images.length || media?.imagesWatermarked === false;
               return (
                 <Reveal key={listing.id} delay={index * 80}>
                   <article className="group flex h-full flex-col overflow-hidden rounded-[1.4rem] border border-amber-400/15 bg-[#12100c] transition-all duration-500 hover:-translate-y-1 hover:shadow-xl">
@@ -173,7 +176,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                       >
                         <Pencil size={13} /> Edit
                       </button>
-                      <PhotoWatermark />
+                      {showOverlayWatermark && <PhotoWatermark />}
                     </div>
                     <div className="flex flex-1 flex-col p-5">
                       <p className="font-serif text-xl font-bold text-white">

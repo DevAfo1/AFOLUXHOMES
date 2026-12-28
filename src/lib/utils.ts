@@ -77,14 +77,24 @@ async function buildLogoMark(): Promise<HTMLCanvasElement> {
 }
 export async function writeListingMedia(id: string, media: { images: File[]; video: File | null }) {
   const imgs: File[] = [];
-  for (const f of media.images) imgs.push(f.type.startsWith("image/") ? await watermarkImageFile(f) : f);
+  let imagesWatermarked = media.images.length > 0;
+  for (const f of media.images) {
+    if (f.type.startsWith("image/")) {
+      const marked = await watermarkImageFile(f);
+      if (marked === f) imagesWatermarked = false;
+      imgs.push(marked);
+    } else {
+      imagesWatermarked = false;
+      imgs.push(f);
+    }
+  }
   const db = await openDB();
   return new Promise<void>((res, rej) => {
-    const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put({ images: imgs, video: media.video }, id);
+    const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put({ images: imgs, video: media.video, imagesWatermarked }, id);
     tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
   });
 }
-export async function readListingMedia(id: string): Promise<{ images: File[]; video: File | null } | null> {
+export async function readListingMedia(id: string): Promise<{ images: File[]; video: File | null; imagesWatermarked?: boolean } | null> {
   const db = await openDB();
   return new Promise((res, rej) => {
     const req = db.transaction(STORE).objectStore(STORE).get(id);

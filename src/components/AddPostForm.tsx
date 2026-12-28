@@ -1,5 +1,5 @@
 import { ArrowLeft, CheckCircle2, ImagePlus, Video } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { PropertyListing, PropertyType } from "@/data/listings";
 import {
   LISTING_EDITS_KEY,
@@ -10,6 +10,7 @@ import {
   writeLocalMap,
 } from "@/lib/utils";
 import { CURRENCIES, getCurrency, parsePrice } from "@/lib/currencies";
+import { PhotoWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -30,6 +31,41 @@ export default function AddPostForm({ onBack, editing }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [savedAsEdit, setSavedAsEdit] = useState(false);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const imageUrlsRef = useRef<string[]>([]);
+  const videoUrlRef = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+  }, []);
+
+  function clearPreviews() {
+    imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    imageUrlsRef.current = [];
+    videoUrlRef.current = null;
+    setImagePreviews([]);
+    setVideoPreview(null);
+  }
+
+  function handleImagesChange(event: ChangeEvent<HTMLInputElement>) {
+    imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    const urls = Array.from(event.target.files ?? [])
+      .filter((file) => file.type.startsWith("image/"))
+      .map((file) => URL.createObjectURL(file));
+    imageUrlsRef.current = urls;
+    setImagePreviews(urls);
+  }
+
+  function handleVideoChange(event: ChangeEvent<HTMLInputElement>) {
+    if (videoUrlRef.current) URL.revokeObjectURL(videoUrlRef.current);
+    const file = event.target.files?.[0];
+    const url = file ? URL.createObjectURL(file) : null;
+    videoUrlRef.current = url;
+    setVideoPreview(url);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,6 +166,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
       }
       setSubmitted(true);
       formElement.reset();
+      clearPreviews();
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -243,35 +280,55 @@ export default function AddPostForm({ onBack, editing }: Props) {
                 Image URL (optional)
                 <Input name="image" type="url" defaultValue={editing?.image} placeholder="https://example.com/photo.jpg" />
               </label>
-              <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
-                <span className="flex items-center gap-2">
+              <div className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
+                <label htmlFor="property-images" className="flex items-center gap-2">
                   <ImagePlus size={16} /> {editing ? "Replace property images (optional)" : "Upload property images"}
-                </span>
+                </label>
                 <input
+                  id="property-images"
                   name="images"
                   type="file"
                   accept="image/*"
                   multiple
+                  onChange={handleImagesChange}
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
                   Up to 8 images, 10 MB each.{editing ? " Leave empty to keep current images." : ""}
                 </span>
-              </label>
-              <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
-                <span className="flex items-center gap-2">
+                {imagePreviews.length > 0 && (
+                  <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {imagePreviews.map((url, index) => (
+                      <div key={url} className="relative h-24 overflow-hidden rounded-lg border border-white/10 bg-black">
+                        <img src={url} alt={`Property image preview ${index + 1}`} className="h-full w-full object-cover" />
+                        <PhotoWatermark compact />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
+                <label htmlFor="property-video" className="flex items-center gap-2">
                   <Video size={16} /> {editing ? "Replace property video (optional)" : "Upload property video"}
-                </span>
+                </label>
                 <input
+                  id="property-video"
                   name="video"
                   type="file"
                   accept="video/*"
+                  onChange={handleVideoChange}
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
                   One video, 50 MB or smaller.{editing ? " Leave empty to keep current video." : ""}
                 </span>
-              </label>
+                {videoPreview && (
+                  <div className="relative mt-1 overflow-hidden rounded-lg border border-white/10 bg-black">
+                    <video src={videoPreview} controls preload="metadata" className="h-52 w-full bg-black object-contain" />
+                    <PhotoWatermark compact />
+                  </div>
+                )}
+              </div>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 Description *
                 <textarea
