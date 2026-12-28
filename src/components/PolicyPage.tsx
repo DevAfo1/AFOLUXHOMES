@@ -11,7 +11,7 @@ const CONTENT: Record<PolicyKind, { title: string; body: string[] }> = {
   terms: { title: "Terms & conditions", body: [
     "By using Afoluxhomes you agree to these terms. Listings, prices and availability are provided by sellers/landlords and may change without notice; please confirm details with an agent before paying any deposit.",
     "You must be 18 or older to create an account or submit a listing. You are responsible for the accuracy of information and photos you submit, and for holding the rights to any images you upload.",
-    "Afoluxhomes acts as an intermediary/agent and is not a party to any tenancy or purchase agreement between buyers, tenants and sellers and landlords. Always inspect a property and verify title documents independently.",
+    "Afoluxhomes acts as an intermediary/agent and is not a party to any tenancy or purchase agreement between buyers, tenants, sellers and landlords. Always inspect a property and verify title documents independently.",
     "We may remove listings or accounts that are fraudulent, misleading or unlawful. Our liability is limited to the maximum extent permitted by Nigerian law.",
     "Any recurring charges (where offered) will show the renewal price and terms next to the payment button before you confirm; you can cancel before renewal.",
   ]},
