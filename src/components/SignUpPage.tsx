@@ -1,11 +1,10 @@
-import { ArrowLeft, CheckCircle2, Facebook, KeyRound, Mail, Phone, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Facebook, KeyRound, Mail, UserRoundPlus } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isSupabaseConfigured } from "@/lib/supabaseConfig";
-import { lockStatus, recordFailedAttempt, recordSuccess, sanitizeText, sanitizeName } from "@/lib/security";
+import { recordSuccess, sanitizeText, sanitizeName } from "@/lib/security";
 
-type ContactMethod = "email" | "phone";
 type SupabaseError = { msg?: string; message?: string; error_description?: string };
 
 function getErrorMessage(payload: SupabaseError, fallback: string) {
@@ -30,14 +29,15 @@ async function getSupabase() {
 }
 
 export default function SignUpPage({ onBack }: { onBack: () => void }) {
-  const [method, setMethod] = useState<ContactMethod>("email");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [pendingPhone, setPendingPhone] = useState("");
   const [verified, setVerified] = useState(false);
   const [dob, setDob] = useState("");
   const [consent, setConsent] = useState(false);
-  const [attempts, setAttempts] = useState(() => lockStatus());
+
+  useEffect(() => {
+    recordSuccess();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -82,9 +82,9 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
       return;
     }
 
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     const password = String(form.get("password") || "");
-    if (attempts.locked) { setError(`Too many failed attempts. This account is locked — please wait ${attempts.retryInSec}s, then try again.`); return; }
     if (!dob) { setError("Please enter your date of birth — account holders must be 18 or older."); return; }
     const age = (Date.now() - new Date(dob).getTime()) / (365.25 * 24 * 3600 * 1000);
     if (isNaN(age) || age < 18) { setError("You must be 18 or older to create an Afoluxhomes account."); return; }
@@ -94,64 +94,39 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
 
     try {
       const supabase = await getSupabase();
-      const result =
-        method === "email"
-          ? await supabase.auth.signUp({
-              email: identifier,
-              password,
-              options: { data: { full_name: fullName } },
-            })
-          : await supabase.auth.signUp({
-              phone: identifier,
-              password,
-              options: { data: { full_name: fullName } },
-            });
+      const result = await supabase.auth.signUp({
+        email: identifier,
+        password,
+        options: { data: { full_name: fullName } },
+      });
       if (result.error) throw result.error;
 
-      if (method === "phone" && !result.data.session) {
-        setPendingPhone(identifier);
-        setMessage("Enter the verification code sent to your phone to finish creating your account.");
-      } else if (result.data.session) {
+      if (result.data.session) {
         await saveVerifiedProfile(result.data.session.access_token);
-        recordSuccess(); setAttempts(lockStatus());
+        recordSuccess();
         setVerified(true);
         setMessage("Your account and profile have been created.");
-        event.currentTarget.reset();
+        formEl.reset();
       } else {
+        recordSuccess();
         setMessage("Account request received. Check your email for the confirmation link; your profile will be saved after verification.");
-        event.currentTarget.reset();
+        formEl.reset();
       }
     } catch (signupError: unknown) {
-      const st = recordFailedAttempt(); setAttempts(lockStatus());
-      setError((signupError instanceof Error ? signupError.message : "Account creation failed.") + (st.locked ? " This account is now locked for 15 minutes." : ` ${st.remaining} attempt(s) left before lockout.`));
-    }
-  }
-
-  async function verifyPhone(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setMessage("");
-    if (!isSupabaseConfigured) return;
-
-    const form = new FormData(event.currentTarget);
-    const token = String(form.get("code") || "").trim();
-    try {
-      const supabase = await getSupabase();
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({
-        phone: pendingPhone,
-        token,
-        type: "sms",
-      });
-      if (verifyError) throw verifyError;
-      if (!data.session?.access_token) {
-        throw new Error("Phone verification completed, but no sign-in session was returned. Please sign in and retry.");
+      const rawMessage = signupError instanceof Error ? signupError.message : "";
+      const waitMatch = rawMessage.match(/after\s+(\d+)\s+seconds/i);
+      if (waitMatch || /rate limit|security purposes/i.test(rawMessage)) {
+        const secs = waitMatch ? waitMatch[1] : null;
+        setError(
+          `Please wait${secs ? ` ${secs} seconds` : " a moment"} before trying again. If you already asked for a sign-up email, check your inbox and spam folder for the confirmation link.`
+        );
+        return;
       }
-      await saveVerifiedProfile(data.session.access_token);
-      setVerified(true);
-      setPendingPhone("");
-      setMessage("Your phone number is verified and your account is ready.");
-    } catch (verificationError: unknown) {
-      setError(verificationError instanceof Error ? verificationError.message : "Phone verification failed.");
+      if (/phone signups are disabled/i.test(rawMessage)) {
+        setError("Phone sign-up is not available yet. Please sign up with your email address instead.");
+        return;
+      }
+      setError(rawMessage || "Account creation failed. Please try again.");
     }
   }
 
@@ -190,7 +165,7 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
           </p>
           <h1 className="mt-3 font-serif text-3xl font-bold text-white">Create your account</h1>
           <p className="mt-3 text-sm leading-6 text-stone-300">
-            Sign up with your email or phone number, or continue with Google or Facebook.
+            Sign up with your email address, or continue with Google or Facebook.
           </p>
 
           {!isSupabaseConfigured && (
@@ -211,35 +186,10 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
                 Return to home
               </Button>
             </div>
-          ) : pendingPhone ? (
-            <form onSubmit={verifyPhone} className="mt-7 grid gap-5">
-              <p className="text-sm text-stone-300">Verification code sent to {pendingPhone}.</p>
-              <label className="grid gap-2 text-sm font-medium text-stone-300">
-                SMS verification code
-                <Input name="code" required inputMode="numeric" autoComplete="one-time-code" />
-              </label>
-              {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-              <Button type="submit" className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">Verify phone</Button>
-            </form>
           ) : (
             <>
-              <div className="mt-7 grid grid-cols-2 gap-2 rounded-lg bg-white/[0.06] p-1">
-                <button
-                  type="button"
-                  onClick={() => setMethod("email")}
-                  aria-pressed={method === "email"}
-                  className={`rounded-md px-3 py-2 text-sm font-semibold ${method === "email" ? "bg-white text-black shadow-sm" : "text-stone-300 hover:text-white"}`}
-                >
-                  <Mail size={15} className="mr-2 inline" /> Email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMethod("phone")}
-                  aria-pressed={method === "phone"}
-                  className={`rounded-md px-3 py-2 text-sm font-semibold ${method === "phone" ? "bg-white text-black shadow-sm" : "text-stone-300 hover:text-white"}`}
-                >
-                  <Phone size={15} className="mr-2 inline" /> Phone
-                </button>
+              <div className="mt-7 flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-2.5 text-sm font-semibold text-white">
+                <Mail size={15} /> Sign up with email
               </div>
               <form onSubmit={submit} className="mt-5 grid gap-5">
                 <label className="grid gap-2 text-sm font-medium text-stone-300">
@@ -247,14 +197,8 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
                   <Input name="fullName" autoComplete="name" maxLength={100} />
                 </label>
                 <label className="grid gap-2 text-sm font-medium text-stone-300">
-                  {method === "email" ? "Email address" : "Phone number"}
-                  <Input
-                    name="identifier"
-                    type={method === "email" ? "email" : "tel"}
-                    required
-                    autoComplete={method === "email" ? "email" : "tel"}
-                    placeholder={method === "phone" ? "+234 800 000 0000" : "you@example.com"}
-                  />
+                  Email address
+                  <Input name="identifier" type="email" required autoComplete="email" placeholder="you@example.com" />
                 </label>
                 <label className="grid gap-2 text-sm font-medium text-stone-300">
                   Date of birth (18+ only)
@@ -270,10 +214,9 @@ export default function SignUpPage({ onBack }: { onBack: () => void }) {
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 h-4 w-4 shrink-0 accent-amber-400" />
                   <span>I agree to the Terms &amp; Conditions and Privacy Policy, and to receive account messages. (Required)</span>
                 </label>
-                {attempts.locked && <p role="alert" className="rounded-lg bg-red-400/10 p-3 text-sm text-red-300 ring-1 ring-red-400/30">Locked after repeated failed attempts — try again in {attempts.retryInSec}s.</p>}
                 {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
                 {message && <p role="status" className="text-sm text-emerald-300">{message}</p>}
-                <Button type="submit" disabled={!isSupabaseConfigured || attempts.locked || !consent} className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">
+                <Button type="submit" disabled={!isSupabaseConfigured || !consent} className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">
                   Create account
                 </Button>
               </form>
