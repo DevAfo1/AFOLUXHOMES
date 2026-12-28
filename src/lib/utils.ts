@@ -27,11 +27,11 @@ export async function watermarkImageFile(file: File): Promise<File> {
     canvas.width = bmp.width; canvas.height = bmp.height;
     const ctx = canvas.getContext("2d")!;
     ctx.drawImage(bmp, 0, 0);
-    const mw = Math.round(canvas.width * 0.34);
+    const mw = Math.round(canvas.width * 0.16);
     const mh = Math.round(mw * (mark.height / mark.width));
     const x = canvas.width - mw - Math.round(canvas.width * 0.03);
     const y = canvas.height - mh - Math.round(canvas.height * 0.03);
-    ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 10;
+    ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 8;
     // transparent gold logo only — NO backing plate/background burned into the photo
     ctx.drawImage(mark, x, y, mw, mh); ctx.restore();
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.88));

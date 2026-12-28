@@ -7,6 +7,7 @@ import {
 } from "@/data/listings";
 import { LISTING_EDITS_KEY, readLocalList, readLocalMap, readListingMedia } from "@/lib/utils";
 import Reveal from "@/components/Reveal";
+import PropertyMap from "@/components/PropertyMap";
 import { PhotoWatermark, SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 
@@ -156,12 +157,16 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                         <img
                           src={listingMedia[listing.id].images[0]}
                           alt={listing.title}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                       ) : (
                         <img
                           src={listing.image}
                           alt={listing.title}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                         />
                       )}
@@ -186,11 +191,18 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                       <p className="mt-2 flex items-center gap-1 text-sm text-stone-400">
                         <MapPin size={14} /> {listing.area}
                       </p>
+                      {listing.address && (
+                        <p className="mt-1 text-xs leading-5 text-stone-400">{listing.address}</p>
+                      )}
                       {listing.description && (
                         <p className="mt-3 text-sm leading-6 text-stone-400">
                           {listing.description}
                         </p>
                       )}
+                      <PropertyMap
+                        address={[listing.address, listing.area, "Nigeria"].filter(Boolean).join(", ")}
+                        title={listing.title}
+                      />
                       {listingMedia[listing.id]?.images.length > 1 && (
                         <div className="mt-4 grid grid-cols-3 gap-2">
                           {listingMedia[listing.id].images.slice(1).map((url, imageIndex) => (
@@ -198,6 +210,8 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                               key={url}
                               src={url}
                               alt={`${listing.title} view ${imageIndex + 2}`}
+                              loading="lazy"
+                              decoding="async"
                               className="h-20 w-full rounded-lg object-cover ring-1 ring-white/10"
                             />
                           ))}

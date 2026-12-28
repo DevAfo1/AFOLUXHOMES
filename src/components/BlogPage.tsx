@@ -27,7 +27,7 @@ const POSTS: BlogPost[] = [
       "Many Nigerians can find land and houses. The hard part is paying for them. Here are practical steps government can take.",
     date: "28 Dec 2026",
     readTime: "4 min read",
-    image: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=600&q=60",
     body: [
       "Nigeria has a large housing gap. Many young workers earn a salary that cannot cover rent, let alone a mortgage. At the same time, many flats and houses stay empty because the price is too high for local families.",
       "Government can help in simple ways. First, publish clear rent and house price data for each state. Buyers and tenants can then see fair prices. Second, make land title checks faster and cheaper. Clear titles give lenders more confidence to offer home loans.",
@@ -43,7 +43,7 @@ const POSTS: BlogPost[] = [
       "Compare rent, house price and the cost of waiting before you decide to rent a home or buy one in Ibadan.",
     date: "22 Dec 2026",
     readTime: "5 min read",
-    image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60",
     body: [
       "Start with your monthly income. A safe rule is to keep rent at or below 30 percent of your take-home pay. If rent takes more, a house loan may put too much pressure on your family.",
       "Next, count the full cost of buying. Add the house price, legal fees, agency fees, survey and small repairs. Compare that total with the rent you would pay over the same time.",
@@ -59,7 +59,7 @@ const POSTS: BlogPost[] = [
       "A short checklist for land buyers in Ibadan. Verify the title, boundaries and seller before you send money.",
     date: "15 Dec 2026",
     readTime: "4 min read",
-    image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=60",
     body: [
       "Land can be a strong investment in Ibadan. It can also bring long court cases when the title is not clear. Always check the title before you pay any money.",
       "Ask the seller for the survey plan and the title documents. Visit the land with a surveyor. Check that the land is not marked for a road, a school or a public project.",
@@ -75,7 +75,7 @@ const POSTS: BlogPost[] = [
       "Rent advances, service charges and sudden increases are common concerns. Clear rules can protect both tenants and landlords.",
     date: "8 Dec 2026",
     readTime: "3 min read",
-    image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60",
     body: [
       "Many tenants in Nigeria pay one or two years of rent before they move in. This is hard for young workers who do not have a large savings balance.",
       "A clear tenancy agreement helps. It should state the rent, the advance period, the service charge, the notice period and who pays for repairs. Both sides should sign it and keep a copy.",
@@ -91,7 +91,7 @@ const POSTS: BlogPost[] = [
       "We have made the site easier to use. You can now edit listings, pick any currency and contact us on WhatsApp.",
     date: "1 Dec 2026",
     readTime: "2 min read",
-    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=60",
     body: [
       "Our goal is simple. We want every property search in Ibadan to feel clear and honest. This month we added new tools to the Afoluxhomes website.",
       "Each listed property now has an Edit button, a WhatsApp button and a link to our contact page. The listing form now lets you pick any currency before you enter the price.",

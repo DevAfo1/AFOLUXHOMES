@@ -48,8 +48,7 @@ export default function DiveHero() {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // Direction: T decreasing is the "zoom OUT" half of the ring; dragging/wheel use direction signs.
     const S = { T: 4.1, speed: reduced ? 0 : 0.085, drift: reduced ? 0 : 0.085, paused: false, hintGone: false, dragging: false, lastY: 0, lock: "" as "" | "dive" | "page" };
-    const isPhone = Math.min(screen.width, screen.height) < 820 && "ontouchstart" in window;
-    const sharpTier = () => root.clientWidth * Math.min(devicePixelRatio || 1, 2) > 1100 && !isPhone ? "u4096" : root.clientWidth > 560 ? "u2048" : "u1024";
+    const sharpTier = (): "u1024" => "u1024";
 
     // ---- image loading with tier upgrades (swap only once the sharp copy has decoded) ----
     const loaded = new Map<string, HTMLImageElement>();
@@ -94,18 +93,24 @@ export default function DiveHero() {
       if (!sharp) loadTier(i, tier as "u2048").then((im) => { if (im && layerPic[slot] === i && imgRefs[slot].current) imgRefs[slot].current!.src = im.src; });
     }
 
-    // ---- loader ----
-    let done512 = 0, revealed = false;
+    // ---- loader: load the first pictures only, then fetch others as the dive moves ----
+    let revealed = false;
     const reveal = () => {
       if (revealed) return; revealed = true;
-      [5, 6, 7, 8, 4].forEach((i) => void ensureSharp(i));
+      [5, 6, 7, 4].forEach((i) => void ensureSharp(i));
       const w = document.getElementById("dive-loader");
       if (w) { w.style.opacity = "0"; setTimeout(() => w.remove(), 1100); }
       document.getElementById("dive-ui")?.classList.add("dive-in");
     };
-    DIVE.forEach((_, i) => void loadTier(i, "u512").then(() => { done512++; const b = document.getElementById("dive-loader-bar"); if (b) b.style.width = `${(done512 / N) * 100}%`; if (done512 >= N) reveal(); }));
-    loadTier(5, "u512").then(reveal); loadTier(6, "u512").then(reveal);
-    setTimeout(reveal, 4000);
+    const firstPictures = [5, 6, 7, 4];
+    let firstDone = 0;
+    firstPictures.forEach((i) => void loadTier(i, "u1024").then(() => {
+      firstDone++;
+      const b = document.getElementById("dive-loader-bar");
+      if (b) b.style.width = `${(firstDone / firstPictures.length) * 100}%`;
+      if (firstDone >= 2) reveal();
+    }));
+    setTimeout(reveal, 2500);
 
     // ---- UI sync helpers ----
     let lastCard = -1;
@@ -189,7 +194,7 @@ export default function DiveHero() {
       const centerIdx = Math.floor(T + 0.5);
       if (vel < 1.4) { const dir = Math.sign(S.speed) || 1; void ensureSharp(centerIdx); void ensureSharp(centerIdx + dir); void ensureSharp(centerIdx + 2 * dir); void ensureSharp(centerIdx - dir); }
       // preload 1024s just ahead, throttled to ~1 call per 120ms instead of every frame
-      if (ts - lastPreloadCall > 120) { lastPreloadCall = ts; for (let d = -3; d <= 6; d++) void loadTier(centerIdx + d, "u1024"); }
+      if (ts - lastPreloadCall > 400) { lastPreloadCall = ts; for (let d = -2; d <= 3; d++) void loadTier(centerIdx + d, "u1024"); }
       syncUI(T);
     }
     raf = requestAnimationFrame(frame);

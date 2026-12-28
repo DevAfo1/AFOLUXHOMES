@@ -33,9 +33,9 @@ const NAV: MenuItem[] = [
 ];
 const REGIONS = ["UAE", "London", "USA", "Abuja", "Lagos"];
 const FEATURED = [
-  { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "₦95,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80", tag: "For Sale" },
-  { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "₦2,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80", tag: "For Rent" },
-  { id: "f3", title: "3-Bedroom Bungalow with Garden", area: "Akobo, Ibadan", price: "₦48,500,000", beds: 3, baths: 3, image: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=900&q=80", tag: "New" },
+  { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "₦95,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60", tag: "For Sale" },
+  { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "₦2,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60", tag: "For Rent" },
+  { id: "f3", title: "3-Bedroom Bungalow with Garden", area: "Akobo, Ibadan", price: "₦48,500,000", beds: 3, baths: 3, image: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=60", tag: "New" },
 ];
 const STATS_RAW = [
   { icon: Home, key: "listingsLive", to: 1240, suffix: "+" },
@@ -259,7 +259,7 @@ export default function App() {
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {["Bodija", "Jericho GRA", "Akobo", "Oluyole Estate"].map((a, i) => (
                 <Reveal key={a} delay={i * 100}><button onClick={() => openDetail(a)} className="group relative h-60 w-full overflow-hidden rounded-[1.6rem] border border-amber-400/15 text-left transition-all duration-500 hover:-translate-y-1.5 hover:border-amber-400/50 hover:shadow-[0_26px_60px_rgba(0,0,0,.6)]">
-                  <img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=800&q=80" alt={`${a} neighbourhood, Ibadan`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
+                  <img src="https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=600&q=60" alt={`${a} neighbourhood, Ibadan`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
                   <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" /><PhotoWatermark />
                   <span className="absolute bottom-5 left-5 z-30 flex items-center gap-2 font-serif text-xl font-bold text-white">{a}<ArrowUpRight size={17} className="text-amber-300 opacity-0 transition group-hover:opacity-100" /></span>
                 </button></Reveal>

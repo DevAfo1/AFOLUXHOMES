@@ -54,7 +54,7 @@ export function PhotoWatermark({ label, compact = false }: { label?: string; com
   return (
     <span aria-hidden className={`pointer-events-none absolute inset-0 z-20 flex items-end justify-end ${compact ? "p-2" : "p-3"}`}>
       <span className="flex items-center gap-2 [filter:drop-shadow(0_2px_6px_rgba(0,0,0,0.85))]">
-        {mark ? <img src={mark} alt="" className={`${compact ? "h-5 max-w-[72px]" : "h-9 max-w-[130px]"} w-auto object-contain`} /> : <img src={LOGO_SRC} alt="" className={`${compact ? "h-5 max-w-[72px]" : "h-9 max-w-[130px]"} w-auto object-contain mix-blend-screen`} />}
+        {mark ? <img src={mark} alt="" className={`${compact ? "h-5 max-w-[72px]" : "h-11 max-w-[120px]"} w-auto object-contain`} /> : <img src={LOGO_SRC} alt="" className={`${compact ? "h-5 max-w-[72px]" : "h-11 max-w-[120px]"} w-auto object-contain mix-blend-screen`} />}
         {label && <span className="text-[10px] font-bold tracking-[0.22em] text-amber-200 [text-shadow:0_1px_4px_rgba(0,0,0,0.9)]">{label}</span>}
       </span>
     </span>

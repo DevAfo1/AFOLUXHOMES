@@ -14,6 +14,7 @@ export type PropertyListing = {
   contact?: string;
   mediaId?: string;
   currency?: string;
+  address?: string;
 };
 
 export type ListingPageContent = {
@@ -32,7 +33,7 @@ export const PROPERTY_LISTINGS: PropertyListing[] = [
     beds: 4,
     baths: 4,
     image:
-      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60",
     tag: "For Sale",
     type: "sale",
     description:
@@ -46,7 +47,7 @@ export const PROPERTY_LISTINGS: PropertyListing[] = [
     beds: 2,
     baths: 2,
     image:
-      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60",
     tag: "For Rent",
     type: "rent",
     description:
@@ -60,7 +61,7 @@ export const PROPERTY_LISTINGS: PropertyListing[] = [
     beds: 3,
     baths: 3,
     image:
-      "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=60",
     tag: "New",
     type: "sale",
     description:
@@ -74,7 +75,7 @@ export const PROPERTY_LISTINGS: PropertyListing[] = [
     beds: 3,
     baths: 3,
     image:
-      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=60",
     tag: "For Rent",
     type: "rent",
     description:
@@ -88,7 +89,7 @@ export const PROPERTY_LISTINGS: PropertyListing[] = [
     beds: 5,
     baths: 5,
     image:
-      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=600&q=60",
     tag: "Featured",
     type: "sale",
     description:
@@ -102,7 +103,7 @@ export const PROPERTY_LISTINGS: PropertyListing[] = [
     beds: 0,
     baths: 0,
     image:
-      "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=60",
     tag: "Land",
     type: "land",
     description:

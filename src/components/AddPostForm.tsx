@@ -75,6 +75,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
     const type = String(form.get("type")) as PropertyType;
     const title = String(form.get("title") || "").trim();
     const area = String(form.get("area") || "").trim();
+    const address = String(form.get("address") || "").trim();
     const amount = String(form.get("price") || "").trim();
     const selectedCurrency = String(form.get("currency") || currencyCode);
     const price = amount ? formatPrice(amount, selectedCurrency) : "";
@@ -91,7 +92,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
     const image =
       String(form.get("image") || "").trim() ||
       editing?.image ||
-      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=900&q=80";
+      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60";
 
     if (!title || !area || !amount || !description || !contact) {
       setError("Please complete all required fields.");
@@ -124,6 +125,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
       id: editing?.id ?? `local-${Date.now()}`,
       title,
       area,
+      address: address || undefined,
       price,
       currency: selectedCurrency,
       beds,
@@ -238,6 +240,11 @@ export default function AddPostForm({ onBack, editing }: Props) {
               <label className="grid gap-2 text-sm font-medium text-stone-300">
                 Area / neighbourhood *
                 <Input name="area" required maxLength={80} defaultValue={editing?.area} placeholder="Bodija, Ibadan" />
+              </label>
+              <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
+                Street address / landmark (optional)
+                <Input name="address" maxLength={160} defaultValue={editing?.address} placeholder="e.g. 12 Aare Avenue, New Bodija, Ibadan" />
+                <span className="text-xs font-normal text-stone-400">This helps the satellite map show the exact place.</span>
               </label>
               <div className="grid gap-2 text-sm font-medium text-stone-300">
                 <span>Price *</span>
