@@ -17,6 +17,7 @@ import {
   PHONE_TEL,
   whatsappLink,
 } from "@/lib/companyLinks";
+import PropertyMap from "@/components/PropertyMap";
 
 type Props = {
   onBack: () => void;
@@ -31,6 +32,8 @@ const HOURS = [
 const DIRECTIONS_URL = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
   OFFICE_ADDRESS,
 )}`;
+
+const OFFICE_COORDS = "7.4231701, 3.9119007";
 
 const buttonBase =
   "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition";
@@ -157,6 +160,14 @@ export default function OurOfficePage({ onBack }: Props) {
                   Aare Avenue is off the main Bodija road. Look for the Stanbic
                   IBTC bank. Our office is on the opposite side of the road.
                 </p>
+                <PropertyMap
+                  address={OFFICE_COORDS}
+                  title="Afoluxhomes office, 7 Aare Avenue, Old Bodija, Ibadan"
+                  mapType="map"
+                  zoom={17}
+                  triggerLabel="View office map"
+                  panelLabel="Office location"
+                />
               </div>
               <div>
                 <h2 className="font-serif text-2xl font-bold text-white">
