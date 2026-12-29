@@ -35,6 +35,33 @@ const NAV: MenuItem[] = [
   { label: "Contact", children: ["Contact us","FAQs","Report a listing","Give feedback","About Afoluxhomes","Our office"] },
 ];
 const REGIONS = ["UAE", "London", "USA", "Abuja", "Lagos"];
+const HOME_TITLE = "Afoluxhomes | Find your next home in Ibadan";
+const HOME_DESCRIPTION = "Afoluxhomes — verified property listings, honest pricing and local agents in Ibadan, Oyo State, Nigeria. Buy, rent, sell or invest with confidence.";
+const HOME_OG_DESCRIPTION = "Verified listings, honest pricing and local agents who know every street in Ibadan.";
+const HOME_TWITTER_DESCRIPTION = "Verified listings, honest pricing and local agents in Ibadan, Oyo State, Nigeria.";
+const COMPANY_PAGE_META: Record<string, { title: string; description: string }> = {
+  "Our office": {
+    title: "Our office in Ibadan | Afoluxhomes",
+    description: "Visit Afoluxhomes at 7 Aare Avenue, opposite Stanbic IBTC, Old Bodija, Ibadan. See opening hours, directions, phone, WhatsApp and email.",
+  },
+  "Careers at Afoluxhomes": {
+    title: "Careers | Afoluxhomes",
+    description: "Work at Afoluxhomes in Ibadan. See the roles we hire for, what we offer and how to apply. Send your CV to afoluxhomes@gmail.com.",
+  },
+  "Frequently asked questions": {
+    title: "Frequently asked questions | Afoluxhomes",
+    description: "Answers about buying, renting, selling and listing property with Afoluxhomes in Ibadan, plus our office address and opening hours.",
+  },
+};
+function setMeta(attr: "name" | "property", key: string, content: string) {
+  let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!el) {
+    el = document.createElement("meta");
+    el.setAttribute(attr, key);
+    document.head.appendChild(el);
+  }
+  el.setAttribute("content", content);
+}
 const FEATURED = [
   { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "₦95,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60", tag: "For Sale" },
   { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "₦2,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60", tag: "For Rent" },
@@ -100,8 +127,15 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [openMenu]);
   useEffect(() => {
-    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAdmin ? "Admin sign in | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : "Afoluxhomes | Find your next home in Ibadan";
-    document.title = title;
+    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAdmin ? "Admin sign in | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : HOME_TITLE;
+    const pageMeta = detail ? COMPANY_PAGE_META[getListingPage(detail).title] : undefined;
+    const metaTitle = pageMeta ? pageMeta.title : title;
+    document.title = metaTitle;
+    setMeta("name", "description", pageMeta?.description ?? HOME_DESCRIPTION);
+    setMeta("property", "og:title", pageMeta ? metaTitle : HOME_TITLE);
+    setMeta("property", "og:description", pageMeta?.description ?? HOME_OG_DESCRIPTION);
+    setMeta("name", "twitter:title", pageMeta ? metaTitle : HOME_TITLE);
+    setMeta("name", "twitter:description", pageMeta?.description ?? HOME_TWITTER_DESCRIPTION);
   }, [policy, detail, showSignup, showAdmin, showAddPost, showContact, showBlog, showCommunity, showReviews, notFound]);
 
   const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setShowAdmin(false); setAdminNotice(""); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
