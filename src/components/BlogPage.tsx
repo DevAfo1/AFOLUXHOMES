@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, CalendarDays, Clock, MessageSquareText, Rss } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BLOG_POSTS as POSTS, type BlogPost } from "@/data/blogPosts";
@@ -7,6 +7,27 @@ type Props = {
   onBack: () => void;
   onOpenCommunity: () => void;
 };
+
+function NewsWall() {
+  const holder = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = holder.current;
+    if (!box) return;
+    if (!box.querySelector("rssapp-wall")) {
+      const wall = document.createElement("rssapp-wall");
+      wall.setAttribute("id", "t6hnBFJd0gO9L67j");
+      box.appendChild(wall);
+    }
+    if (!document.querySelector('script[src="https://widget.rss.app/v1/wall.js"]')) {
+      const script = document.createElement("script");
+      script.src = "https://widget.rss.app/v1/wall.js";
+      script.type = "text/javascript";
+      script.async = true;
+      box.appendChild(script);
+    }
+  }, []);
+  return <div ref={holder} className="mt-6 min-h-[320px]" />;
+}
 
 export default function BlogPage({ onBack, onOpenCommunity }: Props) {
   const [active, setActive] = useState<BlogPost | null>(() => {
@@ -104,6 +125,13 @@ export default function BlogPage({ onBack, onOpenCommunity }: Props) {
             </Button>
           </article>
         )}
+
+        <section className="mt-12 rounded-2xl border border-amber-400/20 bg-[#0c0b09] p-5 sm:p-7">
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-amber-400">Nigeria housing news</p>
+          <h2 className="mt-2 font-serif text-2xl font-bold text-white">Real estate news from across Nigeria</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-stone-400">Fresh stories about land, rent, mortgages and new estates, updated all day.</p>
+          <NewsWall />
+        </section>
 
         <div className="mt-12 rounded-2xl border border-amber-400/20 bg-gradient-to-r from-amber-400/[0.08] to-transparent p-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
           <div>
