@@ -92,7 +92,7 @@ export default function App() {
   const [contactProperty, setContactProperty] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const [showSignup, setShowSignup] = useState(() => window.location.hash.includes("access_token="));
-  const [showAdmin, setShowAdmin] = useState(() => window.location.hash === "#admin");
+  const [showAdmin, setShowAdmin] = useState(() => window.location.hash === "#_af7k2");
   const [adminNotice, setAdminNotice] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [query, setQuery] = useState("");
@@ -130,7 +130,7 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [openMenu]);
   useEffect(() => {
-    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAdmin ? "Admin sign in | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : HOME_TITLE;
+    const title = policy ? `${policy[0].toUpperCase()+policy.slice(1)} | Afoluxhomes` : notFound ? "Page not found | Afoluxhomes" : detail ? `${getListingPage(detail).title} | Afoluxhomes` : showContact ? "Contact us | Afoluxhomes" : showBlog ? "Blog | Afoluxhomes" : showCommunity ? "Community forum | Afoluxhomes" : showSignup ? "Create your account | Afoluxhomes" : showAddPost ? "List your property | Afoluxhomes" : showReviews ? "Client reviews | Afoluxhomes" : HOME_TITLE;
     const pageMeta = detail ? COMPANY_PAGE_META[getListingPage(detail).title] : undefined;
     const metaTitle = pageMeta ? pageMeta.title : title;
     document.title = metaTitle;
@@ -357,7 +357,7 @@ export default function App() {
           </div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm">{["Houses for sale", "Apartments for rent", "Land & plots", "Commercial"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}</ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Company</p><ul className="space-y-2.5 text-sm">{["About Afoluxhomes", "Our office", "Careers", "FAQs"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}
-            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li><li><button onClick={() => openAdmin()} className="transition hover:text-amber-300">Admin</button></li><li><a href="/rss.xml" className="transition hover:text-amber-300">RSS feed</a></li></ul></div>
+            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li><li><a href="/rss.xml" className="transition hover:text-amber-300">RSS feed</a></li></ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Contact</p><ul className="space-y-3.5 text-sm">
             <li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li>
             <li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li>
@@ -376,7 +376,7 @@ export default function App() {
           </nav>
           <p className="mt-3 text-center text-xs text-stone-400">Afoluxhomes, {OFFICE_ADDRESS}</p>
         </div>
-        <div className="border-t border-white/[0.06] py-6 text-center text-xs text-stone-300">© {new Date().getFullYear()} Afoluxhomes. All rights reserved.</div>
+        <div className="border-t border-white/[0.06] py-6 text-center text-xs text-stone-300">© {new Date().getFullYear()} Afoluxhomes. All rights reserved.<button type="button" onClick={() => openAdmin()} aria-label="Afoluxhomes" className="ml-1 inline-block h-2 w-2 cursor-default rounded-full bg-stone-700/70 align-middle hover:bg-stone-600" /></div>
       </footer>
     </div>
   );
