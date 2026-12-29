@@ -145,7 +145,7 @@ export default function ListingBot({ onOpen, onSeeAll, hidden = false }: Props) 
                   }}
                   className="flex w-full items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2 text-left transition hover:border-amber-400/40 hover:bg-amber-400/[0.07]"
                 >
-                  \<img
+                  <img
                     src={item.image}
                     alt={item.listing.title}
                     loading="lazy"
