@@ -18,7 +18,13 @@ async function saveVerifiedProfile(accessToken: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ accessToken }),
   });
-  const result = (await response.json()) as SupabaseError;
+  const raw = await response.text();
+  let result: SupabaseError = {};
+  try {
+    result = raw ? (JSON.parse(raw) as SupabaseError) : {};
+  } catch {
+    result = {};
+  }
   if (!response.ok) {
     throw new Error(getErrorMessage(result, "Your verified account profile could not be saved."));
   }
