@@ -1,15 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { BellRing, CheckCircle2 } from "lucide-react";
-import { readLocalList, writeLocalList } from "@/lib/utils";
-
-const STORAGE_KEY = "afoluxhomes.newsletter";
 
 export default function NewsletterSignup() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function subscribe(event: FormEvent<HTMLFormElement>) {
+  async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     setError("");
@@ -18,18 +16,28 @@ export default function NewsletterSignup() {
       setError("Please enter a valid email address.");
       return;
     }
+    setSaving(true);
     try {
-      const current = readLocalList<string>(STORAGE_KEY);
-      if (current.includes(clean)) {
-        setMessage("You are already on the list. We will keep you posted.");
-        setEmail("");
+      const response = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: clean }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.saved) {
+        setError("We could not save your email. Please try again.");
         return;
       }
-      writeLocalList(STORAGE_KEY, [...current, clean]);
-      setMessage("You are on the list. Afoluxhomes updates will come to your email.");
+      if (data.alreadySubscribed) {
+        setMessage("You are already on the list. We will keep you posted.");
+      } else {
+        setMessage("You are on the list. Afoluxhomes updates will come to your email.");
+      }
       setEmail("");
     } catch {
-      setError("Your email could not be saved in this browser. Please try again.");
+      setError("We could not save your email. Please try again.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -61,9 +69,10 @@ export default function NewsletterSignup() {
               />
               <button
                 type="submit"
-                className="h-11 shrink-0 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-5 text-sm font-bold text-black transition hover:brightness-110"
+                disabled={saving}
+                className="h-11 shrink-0 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-5 text-sm font-bold text-black transition hover:brightness-110 disabled:opacity-60"
               >
-                Subscribe
+                {saving ? "Subscribing…" : "Subscribe"}
               </button>
             </div>
             {error && <p role="alert" className="text-xs text-red-300">{error}</p>}
@@ -72,6 +81,10 @@ export default function NewsletterSignup() {
                 <CheckCircle2 size={14} /> {message}
               </p>
             )}
+            <p className="text-xs leading-5 text-stone-400">
+              You can also follow our updates with{" "}
+              <a href="/rss.xml" className="font-semibold text-amber-300 underline-offset-4 transition hover:text-amber-100 hover:underline">RSS</a>.
+            </p>
           </form>
         </div>
       </div>
