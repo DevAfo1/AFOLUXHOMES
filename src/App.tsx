@@ -21,6 +21,7 @@ import PolicyPage from "@/components/PolicyPage";
 import CookieConsent from "@/components/CookieConsent";
 import Marquee from "@/components/Marquee";
 import { Logo, PhotoWatermark, SiteWatermark } from "@/components/Logo";
+import { GOOGLE_BUSINESS_URL } from "@/lib/companyLinks";
 
 type MenuItem = { label: string; children?: string[] };
 const NAV: MenuItem[] = [
@@ -324,6 +325,7 @@ export default function App() {
             <li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li>
             <li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li>
             <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-amber-400" /><span>No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State</span></li>
+            <li><a href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 underline-offset-4 transition hover:text-amber-100 hover:underline">Find us on Google <ArrowUpRight size={12} /></a></li>
           </ul></div>
         </div>
         <div className="border-t border-white/[0.06] px-4 pt-5 pb-2">
