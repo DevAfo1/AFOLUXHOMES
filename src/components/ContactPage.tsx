@@ -1,5 +1,6 @@
-import { ArrowLeft, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ArrowLeft, ExternalLink, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GOOGLE_BUSINESS_URL } from "@/lib/companyLinks";
 
 type Props = {
   onBack: () => void;
@@ -65,9 +66,19 @@ export default function ContactPage({ onBack, propertyTitle }: Props) {
               <Mail size={18} className="shrink-0 text-amber-300" />
               <span className="break-all">afoluxhomes@gmail.com</span>
             </a>
-            <div className="flex items-start gap-3 rounded-xl border border-amber-400/25 bg-white/[0.03] px-5 py-4 text-sm leading-6 text-stone-200">
-              <MapPin size={18} className="mt-0.5 shrink-0 text-amber-300" />
-              <span>No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State</span>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-start gap-3 rounded-xl border border-amber-400/25 bg-white/[0.03] px-5 py-4 text-sm leading-6 text-stone-200">
+                <MapPin size={18} className="mt-0.5 shrink-0 text-amber-300" />
+                <span>No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State</span>
+              </div>
+              <a
+                href={GOOGLE_BUSINESS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 self-start pl-1 text-xs font-semibold text-amber-300 underline-offset-4 transition hover:text-amber-100 hover:underline"
+              >
+                Find us on Google <ExternalLink size={12} />
+              </a>
             </div>
           </div>
 
