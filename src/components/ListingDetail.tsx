@@ -11,6 +11,9 @@ import PropertyMap from "@/components/PropertyMap";
 import { PhotoWatermark, SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import AboutPage from "@/components/AboutPage";
+import OurOfficePage from "@/components/OurOfficePage";
+import CareersPage from "@/components/CareersPage";
+import FaqsPage from "@/components/FaqsPage";
 
 type Props = {
   content: ListingPageContent;
@@ -108,6 +111,15 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
 
   if (content.title === "About Afoluxhomes") {
     return <AboutPage onBack={onBack} />;
+  }
+  if (content.title === "Our office") {
+    return <OurOfficePage onBack={onBack} />;
+  }
+  if (content.title === "Careers at Afoluxhomes") {
+    return <CareersPage onBack={onBack} />;
+  }
+  if (content.title === "Frequently asked questions") {
+    return <FaqsPage onBack={onBack} />;
   }
 
   return (
