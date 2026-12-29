@@ -23,10 +23,13 @@ export async function watermarkImageFile(file: File): Promise<File> {
   try {
     const mark = await loadLogoMark();
     const bmp = await createImageBitmap(file);
+    // Keep big phone photos light: shrink anything wider than 1920px before storing.
+    const scale = Math.min(1, 1920 / bmp.width);
     const canvas = document.createElement("canvas");
-    canvas.width = bmp.width; canvas.height = bmp.height;
+    canvas.width = Math.max(1, Math.round(bmp.width * scale));
+    canvas.height = Math.max(1, Math.round(bmp.height * scale));
     const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(bmp, 0, 0);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     const mw = Math.round(canvas.width * 0.16);
     const mh = Math.round(mw * (mark.height / mark.width));
     const x = canvas.width - mw - Math.round(canvas.width * 0.03);
@@ -111,42 +114,117 @@ export async function readListingMedia(id: string): Promise<ListingMediaData | n
 
 /** Capture a small picture from the video so the listing card has a thumbnail. */
 export async function captureVideoThumbnail(file: File): Promise<File | null> {
+  const list = await captureVideoThumbnails(file, 1);
+  return list[0] ?? null;
+}
+
+/**
+ * Pick several frames from a video and sort them best first, so the listing
+ * can suggest good thumbnails automatically.
+ */
+export async function captureVideoThumbnails(file: File, count = 4): Promise<File[]> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const video = document.createElement("video");
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "video";
+    const frames: { file: File; score: number; order: number }[] = [];
     let settled = false;
-    const finish = (result: File | null) => {
+    const finish = () => {
       if (settled) return;
       settled = true;
       URL.revokeObjectURL(url);
       video.removeAttribute("src");
-      resolve(result);
+      frames.sort((a, b) => b.score - a.score || a.order - b.order);
+      resolve(frames.map((item) => item.file));
     };
-    const draw = () => {
-      try {
-        const width = video.videoWidth || 640;
-        const height = video.videoHeight || 360;
-        const scale = Math.min(1, 640 / width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(width * scale);
-        canvas.height = Math.round(height * scale);
-        canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob((blob) => {
-          finish(blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + "-thumb.jpg", { type: "image/jpeg" }) : null);
-        }, "image/jpeg", 0.82);
-      } catch {
-        finish(null);
-      }
-    };
+    const captureAt = (time: number, order: number) =>
+      new Promise<void>((done) => {
+        let handled = false;
+        const onSeeked = () => {
+          if (handled) return;
+          handled = true;
+          video.removeEventListener("seeked", onSeeked);
+          try {
+            const width = video.videoWidth || 640;
+            const height = video.videoHeight || 360;
+            const scale = Math.min(1, 640 / width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(width * scale));
+            canvas.height = Math.max(1, Math.round(height * scale));
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return done();
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            // Score: sharp edges and a well-lit frame win.
+            const small = document.createElement("canvas");
+            small.width = 32;
+            small.height = 18;
+            const sctx = small.getContext("2d", { willReadFrequently: true });
+            let score = 0;
+            if (sctx) {
+              sctx.drawImage(canvas, 0, 0, 32, 18);
+              const px = sctx.getImageData(0, 0, 32, 18).data;
+              let sum = 0;
+              let edges = 0;
+              let prev = 0;
+              for (let i = 0; i < px.length; i += 4) {
+                const lum = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+                sum += lum;
+                if (i >= 4) edges += Math.abs(lum - prev);
+                prev = lum;
+              }
+              const pixels = px.length / 4;
+              const avg = sum / pixels;
+              const sharp = edges / pixels;
+              score = sharp * 2 - Math.abs(avg - 128) * 0.25;
+            }
+            canvas.toBlob(
+              (blob) => {
+                if (blob) {
+                  frames.push({
+                    file: new File([blob], `${baseName}-thumb-${order + 1}.jpg`, { type: "image/jpeg" }),
+                    score,
+                    order,
+                  });
+                }
+                done();
+              },
+              "image/jpeg",
+              0.82,
+            );
+          } catch {
+            done();
+          }
+        };
+        video.addEventListener("seeked", onSeeked);
+        try {
+          video.currentTime = time;
+        } catch {
+          handled = true;
+          video.removeEventListener("seeked", onSeeked);
+          done();
+        }
+        setTimeout(() => {
+          if (!handled) {
+            handled = true;
+            video.removeEventListener("seeked", onSeeked);
+            done();
+          }
+        }, 2500);
+      });
     video.muted = true;
     video.playsInline = true;
     video.preload = "metadata";
-    video.onloadeddata = () => {
-      try { video.currentTime = Math.min(0.4, (video.duration || 1) * 0.05); } catch { draw(); }
+    video.onloadedmetadata = async () => {
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      const spots = count <= 1 ? [0.1] : count === 2 ? [0.15, 0.5] : count === 3 ? [0.15, 0.45, 0.75] : [0.12, 0.35, 0.6, 0.82].slice(0, count);
+      const times = spots.map((f) => (duration ? Math.min(Math.max(0, duration * f), Math.max(0, duration - 0.1)) : 0.2));
+      for (let i = 0; i < times.length; i += 1) {
+        await captureAt(times[i], i);
+      }
+      finish();
     };
-    video.onseeked = draw;
-    video.onerror = () => finish(null);
+    video.onerror = finish;
     video.src = url;
-    setTimeout(() => finish(null), 5000);
+    setTimeout(finish, 14000);
   });
 }
