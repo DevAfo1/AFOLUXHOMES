@@ -15,6 +15,8 @@ export type PropertyListing = {
   mediaId?: string;
   currency?: string;
   address?: string;
+  /** Time the listing was last added or changed, in milliseconds. */
+  updatedAt?: number;
 };
 
 export type ListingPageContent = {
