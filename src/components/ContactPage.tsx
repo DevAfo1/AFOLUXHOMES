@@ -69,7 +69,7 @@ export default function ContactPage({ onBack, propertyTitle }: Props) {
             <div className="flex flex-col gap-2">
               <div className="flex items-start gap-3 rounded-xl border border-amber-400/25 bg-white/[0.03] px-5 py-4 text-sm leading-6 text-stone-200">
                 <MapPin size={18} className="mt-0.5 shrink-0 text-amber-300" />
-                <span>No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State</span>
+                <span>7 Aare Ave, opposite Stanbic IBTC, Old Bodija, Ibadan 234110, Oyo State, Nigeria</span>
               </div>
               <a
                 href={GOOGLE_BUSINESS_URL}

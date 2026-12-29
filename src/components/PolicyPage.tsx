@@ -2,7 +2,7 @@ import { ArrowLeft } from "lucide-react";
 export type PolicyKind = "privacy" | "terms" | "cookies" | "refund" | "dmca";
 const CONTENT: Record<PolicyKind, { title: string; body: string[] }> = {
   privacy: { title: "Privacy policy", body: [
-    "Afoluxhomes (No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State, Nigeria) collects only the information needed to run your enquiry, listing or account: your name, contact details, property details you submit, and the photos you upload.",
+    "Afoluxhomes (7 Aare Ave, opposite Stanbic IBTC, Old Bodija, Ibadan 234110, Oyo State, Nigeria) collects only the information needed to run your enquiry, listing or account: your name, contact details, property details you submit, and the photos you upload.",
     "We use this information to respond to enquiries, publish listings you ask us to list, and operate your account. We do not sell your personal data.",
     "Reviews submitted on this site are stored in your own browser and are not sent to us. Listings you post are stored in your browser until account sync is enabled.",
     "You may ask us to correct or delete your personal data, and to unsubscribe from marketing messages, by emailing afoluxhomes@gmail.com. Marketing emails include our physical address above and an unsubscribe link (CAN-SPAM).",
@@ -38,7 +38,7 @@ export default function PolicyPage({ kind, onBack }: { kind: PolicyKind; onBack:
       <div className="mx-auto max-w-3xl">
         <button onClick={onBack} className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-stone-300 hover:text-amber-300"><ArrowLeft size={16} /> Back to home</button>
         <h1 className="font-serif text-3xl font-bold text-white sm:text-5xl">{c.title}</h1>
-        <p className="mt-2 text-sm text-stone-400">Last updated: {new Date().getFullYear()} · Afoluxhomes, New Bodija, Ibadan · afoluxhomes@gmail.com · +234 816 548 5698</p>
+        <p className="mt-2 text-sm text-stone-400">Last updated: {new Date().getFullYear()} · Afoluxhomes, Old Bodija, Ibadan · afoluxhomes@gmail.com · +234 816 548 5698</p>
         <div className="mt-8 space-y-5 text-[15px] leading-7 text-stone-300">{c.body.map((p, i) => <p key={i}>{p}</p>)}</div>
       </div>
     </main>
