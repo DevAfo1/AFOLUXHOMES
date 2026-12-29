@@ -20,6 +20,7 @@ import { isAdminEmail } from "@/lib/admin";
 import PolicyPage from "@/components/PolicyPage";
 import CookieConsent from "@/components/CookieConsent";
 import Marquee from "@/components/Marquee";
+import ListingBot from "@/components/ListingBot";
 import { Logo, PhotoWatermark, SiteWatermark } from "@/components/Logo";
 import { GOOGLE_BUSINESS_URL, OFFICE_ADDRESS } from "@/lib/companyLinks";
 
@@ -80,6 +81,7 @@ export default function App() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
+  const [focusListingId, setFocusListingId] = useState<string | null>(null);
   const [showReviews, setShowReviews] = useState(false);
   const [showAddPost, setShowAddPost] = useState(false);
   const [editingListing, setEditingListing] = useState<PropertyListing | null>(null);
@@ -141,8 +143,15 @@ export default function App() {
     setMeta("name", "twitter:description", pageMeta?.description ?? HOME_TWITTER_DESCRIPTION);
   }, [policy, detail, showSignup, showAdmin, showAddPost, showContact, showBlog, showCommunity, showReviews, notFound]);
 
-  const reset = () => { setPolicy(null); setDetail(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setShowAdmin(false); setAdminNotice(""); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
+  const reset = () => { setPolicy(null); setDetail(null); setFocusListingId(null); setShowReviews(false); setShowAddPost(false); setEditingListing(null); setShowContact(false); setShowBlog(false); setShowCommunity(false); setContactProperty(null); setShowSignup(false); setShowAdmin(false); setAdminNotice(""); setNotFound(false); setOpenMenu(null); setMobileOpen(false); };
   function openDetail(label: string) { if (label === "List your property") return openAddPost(); if (label === "Contact us") return openContact(); if (label === "Blog") return openBlog(); if (label === "Community" || label === "Community forum") return openCommunity(); reset(); setDetail(label); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
+  function openListingFromBot(listing: PropertyListing) {
+    const label = listing.type === "rent" ? "Houses for rent" : listing.type === "shortlet" ? "Short-let stays" : listing.type === "land" ? "Land & plots" : listing.type === "commercial" ? "Commercial" : "Houses for sale";
+    reset();
+    setDetail(label);
+    setFocusListingId(listing.id);
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+  }
   function openBlog() { reset(); setShowBlog(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openCommunity() { reset(); setShowCommunity(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openAdmin(notice = "") { reset(); setAdminNotice(notice); setShowAdmin(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
@@ -261,7 +270,7 @@ export default function App() {
           <div className="mt-8 flex flex-wrap justify-center gap-3"><Button onClick={goHome}>Back to home</Button><a href="tel:+2348165485698"><Button variant="outline"><Phone size={15} className="mr-2" /> +234 816 548 5698</Button></a></div>
         </main>
       ) : policy ? <PolicyPage kind={policy} onBack={goHome} /> : showSignup ? <SignUpPage onBack={goHome} /> : showContact ? <ContactPage onBack={goHome} propertyTitle={contactProperty} /> : showBlog ? <BlogPage onBack={goHome} onOpenCommunity={openCommunity} /> : showCommunity ? <CommunityPage onBack={goHome} /> : showAdmin ? <AdminPage onBack={goHome} onOpenList={openListAfterAdmin} onAdminChange={setIsAdmin} notice={adminNotice} /> : showAddPost ? <AddPostForm key={editingListing?.id ?? "new"} onBack={goHome} editing={editingListing} /> : showReviews ? <ReviewsPage onBack={goHome} /> : activeDetail ? (
-        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} onContact={(listing) => openContact(listing.title)} onEdit={openEdit} isAdmin={isAdmin} />
+        <ListingDetail content={activeDetail} onBack={goHome} onOpenReviews={openReviews} onContact={(listing) => openContact(listing.title)} onEdit={openEdit} isAdmin={isAdmin} focusId={focusListingId} />
       ) : (
         <>
           <DiveHero />
@@ -378,6 +387,11 @@ export default function App() {
         </div>
         <div className="border-t border-white/[0.06] py-6 text-center text-xs text-stone-300">© {new Date().getFullYear()} Afoluxhomes. All rights reserved.<button type="button" onClick={() => openAdmin()} aria-label="Afoluxhomes" className="ml-1 inline-block h-2 w-2 cursor-default rounded-full bg-stone-700/70 align-middle hover:bg-stone-600" /></div>
       </footer>
+      <ListingBot
+        hidden={Boolean(policy) || showSignup || showAdmin || showAddPost || notFound}
+        onOpen={openListingFromBot}
+        onSeeAll={() => openDetail("New listings")}
+      />
     </div>
   );
 }
