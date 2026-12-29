@@ -4,12 +4,26 @@ import { ExternalLink, Map, X } from "lucide-react";
 type Props = {
   address: string;
   title: string;
+  mapType?: "satellite" | "map";
+  zoom?: number;
+  triggerLabel?: string;
+  panelLabel?: string;
+  className?: string;
 };
 
-export default function PropertyMap({ address, title }: Props) {
+export default function PropertyMap({
+  address,
+  title,
+  mapType = "satellite",
+  zoom = 16,
+  triggerLabel = "View satellite map",
+  panelLabel = "Satellite location",
+  className = "mt-4",
+}: Props) {
   const [open, setOpen] = useState(false);
   const query = encodeURIComponent(address);
-  const embedSrc = `https://maps.google.com/maps?q=${query}&t=k&z=16&ie=UTF8&iwloc=&output=embed`;
+  const mapKind = mapType === "satellite" ? "k" : "m";
+  const embedSrc = `https://maps.google.com/maps?q=${query}&t=${mapKind}&z=${zoom}&ie=UTF8&iwloc=&output=embed`;
   const mapLink = `https://www.google.com/maps/search/?api=1&query=${query}`;
 
   if (!open) {
@@ -17,18 +31,18 @@ export default function PropertyMap({ address, title }: Props) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mt-4 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black"
+        className={`${className} inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black`}
       >
-        <Map size={14} /> View satellite map
+        <Map size={14} /> {triggerLabel}
       </button>
     );
   }
 
   return (
-    <div className="mt-4 overflow-hidden rounded-xl border border-amber-400/20 bg-black">
+    <div className={`${className} overflow-hidden rounded-xl border border-amber-400/20 bg-black`}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
         <span className="flex items-center gap-1.5 font-semibold text-stone-300">
-          <Map size={13} className="text-amber-400" /> Satellite location
+          <Map size={13} className="text-amber-400" /> {panelLabel}
         </span>
         <div className="flex items-center gap-2">
           <a
@@ -42,7 +56,7 @@ export default function PropertyMap({ address, title }: Props) {
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label="Close satellite map"
+            aria-label={`Close ${panelLabel.toLowerCase()}`}
             className="rounded-full p-1 text-stone-400 hover:bg-white/10 hover:text-white"
           >
             <X size={14} />
@@ -50,7 +64,7 @@ export default function PropertyMap({ address, title }: Props) {
         </div>
       </div>
       <iframe
-        title={`Satellite map of ${title}`}
+        title={`${panelLabel} of ${title}`}
         src={embedSrc}
         loading="lazy"
         referrerPolicy="no-referrer-when-downgrade"
