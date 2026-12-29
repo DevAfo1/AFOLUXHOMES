@@ -4,7 +4,7 @@ import path from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { SITE_URL, postPubDate, postUrl, sortedPosts } from "./src/data/blogPosts";
 
-// Outside news feeds that are mixed into /rss.xml.
+// Outside news feeds that are mixed into the RSS feed.
 const EXTERNAL_FEEDS = ["https://rss.app/feeds/v1.1/t6hnBFJd0gO9L67j.json"];
 
 type RssItem = { title: string; link: string; description: string; date: string; guid: string };
@@ -71,7 +71,6 @@ async function buildRss() {
     )
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<?xml-stylesheet type="text/xsl" href="/rss.xsl"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>AfoluxHomes Blog</title>
@@ -89,7 +88,7 @@ ${itemXml}
 async function writeRss() {
   const dir = path.resolve(__dirname, "public");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "rss.xml"), await buildRss(), "utf8");
+  writeFileSync(path.join(dir, "rss-feed.xml"), await buildRss(), "utf8");
 }
 
 function rssPlugin(): Plugin {
