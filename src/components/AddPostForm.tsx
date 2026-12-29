@@ -564,7 +564,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
               </label>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 Street address / landmark (optional)
-                <Input name="address" maxLength={160} defaultValue={editing?.address} placeholder="e.g. 12 Aare Avenue, New Bodija, Ibadan" />
+                <Input name="address" maxLength={160} defaultValue={editing?.address} placeholder="e.g. 12 Aare Avenue, Old Bodija, Ibadan" />
                 <span className="text-xs font-normal text-stone-400">This helps the satellite map show the exact place.</span>
               </label>
               <div className="grid gap-2 text-sm font-medium text-stone-300">
