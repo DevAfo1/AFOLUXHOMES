@@ -10,6 +10,7 @@ import Reveal from "@/components/Reveal";
 import PropertyMap from "@/components/PropertyMap";
 import { PhotoWatermark, SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
+import AboutPage from "@/components/AboutPage";
 
 type Props = {
   content: ListingPageContent;
@@ -104,6 +105,10 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
       !titleSearch || listing.title.toLowerCase().includes(titleSearch);
     return matchesCategory && matchesArea && matchesTitle;
   });
+
+  if (content.title === "About Afoluxhomes") {
+    return <AboutPage onBack={onBack} />;
+  }
 
   return (
     <main className="min-h-[70vh] bg-[#080707]">
