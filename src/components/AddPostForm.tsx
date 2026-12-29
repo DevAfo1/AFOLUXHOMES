@@ -6,6 +6,7 @@ import {
   Copy,
   ImagePlus,
   Share2,
+  Sparkles,
   Star,
   Trash2,
   Video,
@@ -13,7 +14,7 @@ import {
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { PropertyListing, PropertyType } from "@/data/listings";
 import {
-  captureVideoThumbnail,
+  captureVideoThumbnails,
   LISTING_EDITS_KEY,
   readListingMedia,
   readLocalList,
@@ -23,6 +24,7 @@ import {
   writeLocalList,
   writeLocalMap,
 } from "@/lib/utils";
+import { suggestDescription } from "@/lib/rephrase";
 import { CURRENCIES, getCurrency, parsePrice } from "@/lib/currencies";
 import { PhotoWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,7 @@ type VideoThumbItem = {
 };
 
 const SITE_URL = "https://afoluxhomes.vercel.app/";
+const MAX_IMAGES = 20;
 
 function newId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -206,6 +209,13 @@ export default function AddPostForm({ onBack, editing }: Props) {
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
   const [videoThumb, setVideoThumb] = useState<VideoThumbItem | null>(null);
+  const [videoThumbs, setVideoThumbs] = useState<VideoThumbItem[]>([]);
+  const [thumbsLoading, setThumbsLoading] = useState(false);
+  const [description, setDescription] = useState(editing?.description ?? "");
+  const [suggestion, setSuggestion] = useState("");
+  const [rewriting, setRewriting] = useState(false);
+  const [rewriteVariant, setRewriteVariant] = useState(0);
+  const [markProgress, setMarkProgress] = useState("");
   const [mediaLoading, setMediaLoading] = useState(Boolean(editing?.mediaId));
   const [dragImageId, setDragImageId] = useState<string | null>(null);
   const urlsRef = useRef<Set<string>>(new Set());
@@ -245,7 +255,8 @@ export default function AddPostForm({ onBack, editing }: Props) {
           id: newId(),
           file,
           url: makeUrl(file),
-          needsWatermark: media.imagesWatermarked === false,
+          // Anything not clearly marked as watermarked gets the logo on save.
+          needsWatermark: media.imagesWatermarked !== true,
         }));
         setImages(loadedImages);
         if (media.video) {
@@ -253,6 +264,8 @@ export default function AddPostForm({ onBack, editing }: Props) {
         }
         if (media.videoThumbnail) {
           setVideoThumb({ id: newId(), file: media.videoThumbnail, url: makeUrl(media.videoThumbnail) });
+        } else if (media.video) {
+          void suggestVideoThumbs(media.video);
         }
       } catch {
         // Keep the form usable if an old media record cannot be read.
@@ -268,17 +281,37 @@ export default function AddPostForm({ onBack, editing }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing?.mediaId]);
 
+  async function suggestVideoThumbs(file: File) {
+    setThumbsLoading(true);
+    try {
+      const frames = await captureVideoThumbnails(file, 4);
+      const items = frames.map((frame) => ({ id: newId(), file: frame, url: makeUrl(frame) }));
+      setVideoThumbs((current) => {
+        current.forEach((item) => revokeUrl(item.url));
+        return items;
+      });
+      if (items.length) {
+        setVideoThumb((current) => {
+          if (current) return current;
+          return items[0];
+        });
+      }
+    } finally {
+      setThumbsLoading(false);
+    }
+  }
+
   function handleImagesChange(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []).filter((file) => file.type.startsWith("image/"));
     event.target.value = "";
-    const slots = Math.max(0, 8 - images.length);
+    const slots = Math.max(0, MAX_IMAGES - images.length);
     if (slots === 0) {
-      setError("You can upload up to 8 property images.");
+      setError(`You can upload up to ${MAX_IMAGES} property images.`);
       return;
     }
     const picked = files.slice(0, slots);
     if (files.length > slots) {
-      setError("You can upload up to 8 property images. Extra pictures were not added.");
+      setError(`You can upload up to ${MAX_IMAGES} property images. Extra pictures were not added.`);
     } else {
       setError("");
     }
@@ -305,9 +338,12 @@ export default function AddPostForm({ onBack, editing }: Props) {
     }
     if (video) revokeUrl(video.url);
     if (videoThumb) revokeUrl(videoThumb.url);
+    videoThumbs.forEach((item) => revokeUrl(item.url));
     setVideoThumb(null);
+    setVideoThumbs([]);
     setVideo({ id: newId(), file, url: makeUrl(file) });
     setError("");
+    void suggestVideoThumbs(file);
   }
 
   function handleVideoThumbChange(event: ChangeEvent<HTMLInputElement>) {
@@ -357,13 +393,33 @@ export default function AddPostForm({ onBack, editing }: Props) {
   function removeVideo() {
     if (video) revokeUrl(video.url);
     if (videoThumb) revokeUrl(videoThumb.url);
+    videoThumbs.forEach((item) => revokeUrl(item.url));
     setVideo(null);
     setVideoThumb(null);
+    setVideoThumbs([]);
   }
 
   function removeVideoThumb() {
     if (videoThumb) revokeUrl(videoThumb.url);
     setVideoThumb(null);
+  }
+
+  async function rewriteDescription() {
+    if (!description.trim()) {
+      setError("Write a description first, then let AI rephrase it.");
+      return;
+    }
+    setError("");
+    setRewriting(true);
+    try {
+      const next = await suggestDescription(description, rewriteVariant);
+      setSuggestion(next);
+      setRewriteVariant((value) => value + 1);
+    } catch {
+      setError("Could not rephrase the description. Please try again.");
+    } finally {
+      setRewriting(false);
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -395,8 +451,8 @@ export default function AddPostForm({ onBack, editing }: Props) {
       setError("Please complete all required fields.");
       return;
     }
-    if (images.length > 8) {
-      setError("You can upload up to 8 property images.");
+    if (images.length > MAX_IMAGES) {
+      setError(`You can upload up to ${MAX_IMAGES} property images.`);
       return;
     }
     if (images.some((item) => !item.file.type.startsWith("image/"))) {
@@ -434,6 +490,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
       contact,
       image,
       mediaId,
+      updatedAt: Date.now(),
       type,
       tag:
         type === "land"
@@ -449,18 +506,19 @@ export default function AddPostForm({ onBack, editing }: Props) {
       if (mediaId && (editing?.mediaId || hasAnyMedia)) {
         const finalImages: File[] = [];
         let allImagesWatermarked = images.length > 0;
-        for (const item of images) {
-          if (item.needsWatermark) {
-            const marked = await watermarkImageFile(item.file);
-            if (marked === item.file) allImagesWatermarked = false;
-            finalImages.push(marked);
-          } else {
-            finalImages.push(item.file);
-          }
+        for (let index = 0; index < images.length; index += 1) {
+          const item = images[index];
+          // Every uploaded picture gets the logo, including all 20 pictures.
+          setMarkProgress(`Adding logo to picture ${index + 1} of ${images.length}...`);
+          const marked = await watermarkImageFile(item.file);
+          if (marked === item.file) allImagesWatermarked = false;
+          finalImages.push(marked);
         }
+        setMarkProgress("");
         let finalVideoThumb: File | null = videoThumb?.file ?? null;
         if (!finalVideoThumb && video) {
-          finalVideoThumb = await captureVideoThumbnail(video.file);
+          const picked = await captureVideoThumbnails(video.file, 4);
+          finalVideoThumb = picked[0] ?? null;
         }
         await writeListingMedia(mediaId, {
           images: finalImages,
@@ -489,7 +547,13 @@ export default function AddPostForm({ onBack, editing }: Props) {
       setSavedListing(listing);
       setSubmitted(true);
       formElement.reset();
+      try {
+        window.dispatchEvent(new Event("afoluxhomes:listings-changed"));
+      } catch {
+        // The event is only a hint for the listings bot.
+      }
     } catch (saveError) {
+      setMarkProgress("");
       setError(
         saveError instanceof Error
           ? `Your listing could not be saved in this browser: ${saveError.message}`
@@ -623,7 +687,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
                   className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                 />
                 <span className="text-xs font-normal text-stone-300">
-                  Up to 8 images, 10 MB each. Use the arrows or drag a picture to move it. Use the bin to delete a wrong picture.
+                  Up to {MAX_IMAGES} images, 10 MB each. Every picture gets the AfoLux logo watermark. Use the arrows or drag a picture to move it. Use the bin to delete a wrong picture.
                 </span>
                 {mediaLoading && (
                   <span className="text-xs font-normal text-amber-200">Loading current pictures...</span>
@@ -773,8 +837,40 @@ export default function AddPostForm({ onBack, editing }: Props) {
                       )}
                     </div>
                     <div className="grid gap-2 text-xs font-normal text-stone-300">
+                      <p className="flex items-center gap-2 text-sm font-medium text-stone-200">
+                        <Sparkles size={15} className="text-amber-300" /> Suggested thumbnails from your video
+                      </p>
+                      {thumbsLoading ? (
+                        <span className="text-xs text-amber-200">Picking good frames from your video...</span>
+                      ) : videoThumbs.length > 0 ? (
+                        <div className="grid grid-cols-4 gap-2">
+                          {videoThumbs.map((item, index) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setVideoThumb(item)}
+                              aria-label={`Use suggested thumbnail ${index + 1}`}
+                              className={`relative h-14 overflow-hidden rounded-md border transition ${
+                                videoThumb?.id === item.id
+                                  ? "border-amber-400 ring-2 ring-amber-400/50"
+                                  : "border-white/15 hover:border-amber-300"
+                              }`}
+                            >
+                              <img src={item.url} alt={`Suggested thumbnail ${index + 1}`} className="h-full w-full object-cover" />
+                              {index === 0 && (
+                                <span className="absolute left-1 top-1 rounded bg-amber-400 px-1 py-0.5 text-[9px] font-bold text-black">Best</span>
+                              )}
+                              {videoThumb?.id === item.id && (
+                                <span className="absolute right-1 top-1 rounded bg-black/80 px-1 py-0.5 text-[9px] font-bold text-amber-200">In use</span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-stone-400">No frames found yet. You can upload your own picture below.</span>
+                      )}
                       <label htmlFor="property-video-thumb" className="flex items-center gap-2 text-sm font-medium text-stone-200">
-                        <ImagePlus size={15} /> Video thumbnail (optional)
+                        <ImagePlus size={15} /> Or upload your own thumbnail (optional)
                       </label>
                       <input
                         id="property-video-thumb"
@@ -785,7 +881,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
                         className="block w-full rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-xs file:mr-3 file:border-0 file:bg-amber-400 file:px-3 file:py-1 file:font-bold file:text-black"
                       />
                       <span className="text-xs font-normal text-stone-400">
-                        This picture shows on the listing card before the video plays. If you do not choose one, we use the first frame of the video.
+                        This picture shows on the listing card before the video plays. Tap a suggested frame or upload your own.
                       </span>
                       {videoThumb && (
                         <button
@@ -801,18 +897,68 @@ export default function AddPostForm({ onBack, editing }: Props) {
                 )}
               </div>
 
-              <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
-                Description *
+              <div className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="property-description">Description *</label>
+                  <button
+                    type="button"
+                    onClick={() => void rewriteDescription()}
+                    disabled={rewriting || !description.trim()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Sparkles size={13} /> {rewriting ? "Rewriting..." : "Rewrite with AI"}
+                  </button>
+                </div>
                 <textarea
+                  id="property-description"
                   name="description"
                   required
                   maxLength={1000}
                   rows={4}
-                  defaultValue={editing?.description}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
                   className="rounded-md border border-[#3a3428] bg-[#121110] text-[#f3ead3] px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-amber-500"
                   placeholder="Share important property details."
                 />
-              </label>
+                <span className="text-xs font-normal text-stone-400">
+                  Let AI rephrase your description. Your own words stay until you accept the new text.
+                </span>
+                {suggestion && (
+                  <div className="grid gap-2 rounded-xl border border-amber-400/25 bg-black/40 p-3">
+                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-300">
+                      <Sparkles size={13} /> AI suggestion
+                    </p>
+                    <p className="text-sm font-normal leading-6 text-stone-100">{suggestion}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDescription(suggestion);
+                          setSuggestion("");
+                        }}
+                        className="rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3.5 py-1.5 text-xs font-bold text-black transition hover:brightness-110"
+                      >
+                        Use this
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void rewriteDescription()}
+                        disabled={rewriting}
+                        className="rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black disabled:opacity-50"
+                      >
+                        {rewriting ? "Rewriting..." : "Try again"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSuggestion("")}
+                        className="rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-bold text-stone-300 transition hover:border-stone-400"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
               <label className="grid gap-2 text-sm font-medium text-stone-300 sm:col-span-2">
                 Contact phone *
                 <Input name="contact" type="tel" required maxLength={24} defaultValue={editing?.contact} placeholder="+234 800 000 0000" />
@@ -823,12 +969,15 @@ export default function AddPostForm({ onBack, editing }: Props) {
                 </p>
               )}
               <div className="sm:col-span-2">
+                {markProgress && (
+                  <p className="mb-3 text-xs font-semibold text-amber-200">{markProgress}</p>
+                )}
                 <Button
                   type="submit"
-                  disabled={mediaLoading}
+                  disabled={mediaLoading || Boolean(markProgress)}
                   className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold hover:bg-stone-800 disabled:opacity-60"
                 >
-                  {editing ? "Save changes" : "Post property"}
+                  {markProgress ? "Adding logo..." : editing ? "Save changes" : "Post property"}
                 </Button>
               </div>
             </form>
