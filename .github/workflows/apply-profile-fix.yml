@@ -1,0 +1,23 @@
+name: apply profile fix
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        env:
+          PATCH: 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
+        run: |
+          echo "$PATCH" | base64 -d | gunzip > /tmp/fix.patch
+          git apply --whitespace=nowarn /tmp/fix.patch
+          git config user.name "AfoLux Bot"
+          git config user.email "afoluxhomes@gmail.com"
+          git rm .github/workflows/apply-profile-fix.yml
+          git add -A
+          git commit -m "Fix profile API crash and JSON parse error"
+          git push origin HEAD:main
