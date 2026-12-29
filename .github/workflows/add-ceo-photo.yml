@@ -1,0 +1,25 @@
+name: add-ceo-photo
+on:
+  push:
+    paths:
+      - '.github/ceo-photo-trigger'
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch photo
+        run: |
+          mkdir -p public/ceo
+          curl -fsSL -o public/ceo/afolayan-tobi-samuel.jpg https://envs.sh/UKxmfy24.jpg
+          file public/ceo/afolayan-tobi-samuel.jpg
+          ls -l public/ceo/afolayan-tobi-samuel.jpg
+      - name: Commit photo
+        run: |
+          git config user.name "AfoLux Bot"
+          git config user.email "afoluxhomes@gmail.com"
+          git add public/ceo/afolayan-tobi-samuel.jpg
+          git commit -m "Add CEO portrait image" || echo "nothing to commit"
+          git push
