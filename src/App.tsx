@@ -21,7 +21,7 @@ import PolicyPage from "@/components/PolicyPage";
 import CookieConsent from "@/components/CookieConsent";
 import Marquee from "@/components/Marquee";
 import { Logo, PhotoWatermark, SiteWatermark } from "@/components/Logo";
-import { GOOGLE_BUSINESS_URL } from "@/lib/companyLinks";
+import { GOOGLE_BUSINESS_URL, OFFICE_ADDRESS } from "@/lib/companyLinks";
 
 type MenuItem = { label: string; children?: string[] };
 const NAV: MenuItem[] = [
@@ -84,7 +84,10 @@ export default function App() {
   const [showAddPost, setShowAddPost] = useState(false);
   const [editingListing, setEditingListing] = useState<PropertyListing | null>(null);
   const [showContact, setShowContact] = useState(false);
-  const [showBlog, setShowBlog] = useState(false);
+  const [showBlog, setShowBlog] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get("post");
+    return window.location.pathname.replace(/\/+$/, "") === "/blog" || (id !== null && id !== "");
+  });
   const [showCommunity, setShowCommunity] = useState(false);
   const [contactProperty, setContactProperty] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -332,7 +335,7 @@ export default function App() {
             <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 py-24 text-center sm:px-6 lg:px-8">
               <Reveal><TrendingUp size={30} className="text-amber-400" /></Reveal>
               <Reveal delay={80}><h2 className="max-w-3xl font-serif text-4xl font-bold text-white sm:text-6xl">{t("readyTitle")}</h2></Reveal>
-              <Reveal delay={160}><p className="max-w-xl leading-7 text-stone-400">Call, WhatsApp or visit our New Bodija office — we’ll help you buy, rent or sell with confidence.</p></Reveal>
+              <Reveal delay={160}><p className="max-w-xl leading-7 text-stone-400">Call, WhatsApp or visit our Old Bodija office — we’ll help you buy, rent or sell with confidence.</p></Reveal>
               <Reveal delay={240}><div className="flex flex-wrap justify-center gap-3">
                 <a href="tel:+2348165485698"><Button size="lg"><Phone size={16} className="mr-2" />+234 816 548 5698</Button></a>
                 <Button size="lg" variant="outline" onClick={openAddPost}><PlusCircle size={16} className="mr-2" />{t("listProperty")}</Button>
@@ -354,11 +357,11 @@ export default function App() {
           </div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Explore</p><ul className="space-y-2.5 text-sm">{["Houses for sale", "Apartments for rent", "Land & plots", "Commercial"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}</ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Company</p><ul className="space-y-2.5 text-sm">{["About Afoluxhomes", "Our office", "Careers", "FAQs"].map((l) => <li key={l}><button onClick={() => openDetail(l)} className="transition hover:text-amber-300">{l}</button></li>)}
-            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li><li><button onClick={() => openAdmin()} className="transition hover:text-amber-300">Admin</button></li></ul></div>
+            <li><button onClick={openReviews} className="transition hover:text-amber-300">Client reviews</button></li><li><button onClick={openBlog} className="transition hover:text-amber-300">Blog</button></li><li><button onClick={openCommunity} className="transition hover:text-amber-300">Community forum</button></li><li><button onClick={openSignup} className="transition hover:text-amber-300">Sign up</button></li><li><button onClick={() => openAdmin()} className="transition hover:text-amber-300">Admin</button></li><li><a href="/rss.xml" className="transition hover:text-amber-300">RSS feed</a></li></ul></div>
           <div><p className="mb-4 font-bold uppercase tracking-[0.18em] text-white text-sm">Contact</p><ul className="space-y-3.5 text-sm">
             <li><a href="tel:+2348165485698" className="flex items-center gap-2 transition hover:text-amber-300"><Phone size={15} className="shrink-0 text-amber-400" />+234 816 548 5698</a></li>
             <li><a href="mailto:afoluxhomes@gmail.com" className="flex items-center gap-2 break-all transition hover:text-amber-300"><Mail size={15} className="shrink-0 text-amber-400" />afoluxhomes@gmail.com</a></li>
-            <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-amber-400" /><span>No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State</span></li>
+            <li className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0 text-amber-400" /><span>{OFFICE_ADDRESS}</span></li>
             <li><a href={GOOGLE_BUSINESS_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 underline-offset-4 transition hover:text-amber-100 hover:underline">Find us on Google <ArrowUpRight size={12} /></a></li>
           </ul></div>
         </div>
@@ -371,7 +374,7 @@ export default function App() {
             ))}
             <a className="text-stone-300 underline-offset-4 hover:text-amber-300 hover:underline" href="mailto:afoluxhomes@gmail.com?subject=Unsubscribe">Unsubscribe</a>
           </nav>
-          <p className="mt-3 text-center text-xs text-stone-400">Afoluxhomes, No 7 Aare Avenue, opposite Stanbic IBTC, New Bodija, Ibadan, Oyo State, Nigeria.</p>
+          <p className="mt-3 text-center text-xs text-stone-400">Afoluxhomes, {OFFICE_ADDRESS}</p>
         </div>
         <div className="border-t border-white/[0.06] py-6 text-center text-xs text-stone-300">© {new Date().getFullYear()} Afoluxhomes. All rights reserved.</div>
       </footer>
