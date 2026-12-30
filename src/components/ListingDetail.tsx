@@ -12,8 +12,6 @@ import {
   Search,
   ShieldCheck,
   SlidersHorizontal,
-  Trash2,
-  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -27,6 +25,7 @@ import { parsePrice } from "@/lib/currencies";
 import { OFFICE_ADDRESS } from "@/lib/companyLinks";
 import Reveal from "@/components/Reveal";
 import ListingCard, { type CardMedia } from "@/components/ListingCard";
+import ListingCompareDialog from "@/components/ListingCompareDialog";
 import { fetchSharedListings, type SharedListing } from "@/lib/sharedListings";
 import { SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -138,6 +137,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
   const [showPhone, setShowPhone] = useState<Record<string, boolean>>({});
 
   // Jiji-style additions
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -526,7 +526,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <button
             onClick={onBack}
-            className="mb-6 inline-flex items-center gap-2 text-sm text-stone-300 transition-colors hover:text-amber-300"
+            className="mb-4 inline-flex items-center gap-2 rounded-full py-2 pr-2 text-sm text-stone-300 transition-colors hover:text-amber-300"
           >
             <ArrowLeft size={16} /> Back to home
           </button>
@@ -578,7 +578,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
             type="button"
             onClick={() => setSellerOnly((value) => !value)}
             aria-pressed={sellerOnly}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
+            className={`shrink-0 rounded-full px-4 py-2.5 text-xs font-bold transition ${
               sellerOnly
                 ? "bg-amber-400 text-black"
                 : "border border-amber-400/35 bg-amber-400/10 text-amber-200 hover:bg-amber-400 hover:text-black"
@@ -598,7 +598,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               <button
                 type="button"
                 onClick={clearRecent}
-                className="text-xs font-semibold text-stone-400 underline-offset-2 hover:text-amber-200 hover:underline"
+                className="rounded-full px-3 py-2 text-xs font-semibold text-stone-400 underline-offset-2 hover:text-amber-200 hover:underline"
               >
                 Clear
               </button>
@@ -638,7 +638,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
             type="button"
             onClick={() => setTypeFilter("all")}
             aria-pressed={typeFilter === "all"}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+            className={`rounded-full px-4 py-2.5 text-xs font-bold transition ${
               typeFilter === "all"
                 ? "bg-amber-400 text-black"
                 : "border border-amber-400/25 bg-white/[0.03] text-stone-200 hover:border-amber-300 hover:text-amber-200"
@@ -652,7 +652,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               type="button"
               onClick={() => setTypeFilter(chip.type)}
               aria-pressed={typeFilter === chip.type}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`rounded-full px-4 py-2.5 text-xs font-bold transition ${
                 typeFilter === chip.type
                   ? "bg-amber-400 text-black"
                   : "border border-amber-400/25 bg-white/[0.03] text-stone-200 hover:border-amber-300 hover:text-amber-200"
@@ -661,10 +661,26 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               {chip.label} ({chip.count})
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((value) => !value)}
+            aria-expanded={filtersOpen}
+            aria-controls="listing-filters"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-xs font-bold text-amber-200 sm:hidden"
+          >
+            <SlidersHorizontal size={14} /> {filtersOpen ? "Hide filters" : "Filter & sort"}
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-black">{activeFilterCount}</span>
+            )}
+          </button>
         </div>
 
-        {/* Filter panel */}
-        <section aria-label="Listing filters" className="mb-6 rounded-2xl border border-amber-400/15 bg-white/[0.02] p-4">
+        {/* Filter panel: closed on phones until the visitor taps Filter & sort */}
+        <section
+          id="listing-filters"
+          aria-label="Listing filters"
+          className={`mb-6 rounded-2xl border border-amber-400/15 bg-white/[0.02] p-4 ${filtersOpen ? "block" : "hidden sm:block"}`}
+        >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-sm font-bold text-amber-200">
               <SlidersHorizontal size={15} /> Filters
@@ -684,7 +700,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                   value={keyword}
                   onChange={(event) => setKeyword(event.target.value)}
                   placeholder="Search title, area or description"
-                  className="h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] pl-8 pr-3 text-xs font-medium text-white placeholder:text-stone-500 outline-none focus:ring-2 focus:ring-amber-500"
+                  className="h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] pl-8 pr-3 text-xs font-medium text-white placeholder:text-stone-500 outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </span>
             </label>
@@ -697,7 +713,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                 value={minPrice}
                 onChange={(event) => setMinPrice(event.target.value)}
                 placeholder="e.g. 1000000"
-                className="mt-1 h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-3 text-xs font-medium text-white placeholder:text-stone-500 outline-none focus:ring-2 focus:ring-amber-500"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-3 text-xs font-medium text-white placeholder:text-stone-500 outline-none focus:ring-2 focus:ring-amber-500"
               />
             </label>
             <label className="block text-xs font-semibold text-stone-300">
@@ -709,7 +725,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                 value={maxPrice}
                 onChange={(event) => setMaxPrice(event.target.value)}
                 placeholder="e.g. 100000000"
-                className="mt-1 h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-3 text-xs font-medium text-white placeholder:text-stone-500 outline-none focus:ring-2 focus:ring-amber-500"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-3 text-xs font-medium text-white placeholder:text-stone-500 outline-none focus:ring-2 focus:ring-amber-500"
               />
             </label>
             <label className="block text-xs font-semibold text-stone-300">
@@ -717,7 +733,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               <select
                 value={minBeds}
                 onChange={(event) => setMinBeds(Number(event.target.value))}
-                className="mt-1 h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value={0}>Any</option>
                 <option value={1}>1+</option>
@@ -731,7 +747,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               <select
                 value={minBaths}
                 onChange={(event) => setMinBaths(Number(event.target.value))}
-                className="mt-1 h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value={0}>Any</option>
                 <option value={1}>1+</option>
@@ -744,7 +760,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               <select
                 value={typeFilter}
                 onChange={(event) => setTypeFilter(event.target.value as PropertyType | "all")}
-                className="mt-1 h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value="all">All types</option>
                 {TYPE_KEYS.map((type) => (
@@ -759,7 +775,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
               <select
                 value={areaFilter}
                 onChange={(event) => setAreaFilter(event.target.value)}
-                className="mt-1 h-9 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
+                className="mt-1 h-10 w-full min-w-0 rounded-lg border border-amber-400/20 bg-[#12100c] px-2 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <option value="">All areas</option>
                 {areaOptions.map((area) => (
@@ -811,7 +827,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                 type="button"
                 onClick={() => setShowSaved((value) => !value)}
                 aria-pressed={showSaved}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold transition ${
                   showSaved
                     ? "bg-amber-400 text-black"
                     : "border border-amber-400/30 bg-amber-400/10 text-amber-200 hover:bg-amber-400 hover:text-black"
@@ -826,7 +842,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                   onClick={() => setView("grid")}
                   aria-pressed={view === "grid"}
                   aria-label="Grid view"
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold transition ${
                     view === "grid" ? "bg-amber-400 text-black" : "text-stone-300 hover:text-amber-200"
                   }`}
                 >
@@ -837,7 +853,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                   onClick={() => setView("list")}
                   aria-pressed={view === "list"}
                   aria-label="List view"
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold transition ${
                     view === "list" ? "bg-amber-400 text-black" : "text-stone-300 hover:text-amber-200"
                   }`}
                 >
@@ -850,7 +866,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                   value={sort}
                   onChange={(event) => setSort(event.target.value as SortKey)}
                   aria-label="Sort properties"
-                  className="h-9 min-w-0 rounded-full border border-amber-400/25 bg-[#12100c] px-3 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
+                  className="h-10 min-w-0 rounded-full border border-amber-400/25 bg-[#12100c] px-3 text-xs font-semibold text-amber-100 outline-none focus:ring-2 focus:ring-amber-500"
                 >
                   <option value="newest">Newest first</option>
                   <option value="priceAsc">Price: low to high</option>
@@ -978,14 +994,14 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
             <button
               type="button"
               onClick={() => setShowCompare(true)}
-              className="rounded-full bg-amber-400 px-3 py-1.5 font-bold text-black transition hover:brightness-110"
+              className="rounded-full bg-amber-400 px-4 py-2 text-xs font-bold text-black transition hover:brightness-110"
             >
               Compare
             </button>
             <button
               type="button"
               onClick={() => setCompareIds([])}
-              className="rounded-full border border-white/20 px-3 py-1.5 font-semibold transition hover:border-amber-300 hover:text-amber-200"
+              className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold transition hover:border-amber-300 hover:text-amber-200"
             >
               Clear
             </button>
@@ -994,105 +1010,16 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
       )}
 
       {/* Compare dialog */}
-      {showCompare && (
-        <div
-          className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Compare listings"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setShowCompare(false);
-          }}
-        >
-          <div className="my-6 w-full max-w-5xl rounded-2xl border border-amber-400/25 bg-[#12100c] p-4 shadow-2xl sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="font-serif text-xl font-bold text-white">Compare listings</h2>
-              <button
-                type="button"
-                onClick={() => setShowCompare(false)}
-                aria-label="Close compare table"
-                className="rounded-full border border-white/20 p-2 text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            {compareListings.length === 0 ? (
-              <p className="text-sm text-stone-400">Tick the Compare box on up to {MAX_COMPARE} listings to compare them here.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] border-collapse text-left text-sm">
-                  <tbody>
-                    <tr>
-                      <th scope="row" className="w-24 align-top p-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                        Listing
-                      </th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="align-top p-2">
-                          <img
-                            src={coverImage(listing)}
-                            alt={`${listing.title || "Listing"} photo`}
-                            className="h-28 w-full rounded-xl object-cover"
-                            onError={(event) => {
-                              event.currentTarget.src = FALLBACK_IMAGE;
-                            }}
-                          />
-                          <p className="mt-2 font-semibold text-stone-100">{listing.title || "Untitled listing"}</p>
-                          <button
-                            type="button"
-                            onClick={() => toggleCompare(listing.id)}
-                            aria-label={`Remove ${listing.title || "listing"} from compare`}
-                            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-red-400/35 bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-200 transition hover:bg-red-500 hover:text-black"
-                          >
-                            <Trash2 size={12} /> Remove
-                          </button>
-                        </td>
-                      ))}
-                    </tr>
-                    <tr className="border-t border-white/[0.07]">
-                      <th scope="row" className="p-2 align-top text-xs font-semibold uppercase tracking-wide text-stone-500">Price</th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="p-2 font-serif font-bold text-white">{listing.price || "—"}</td>
-                      ))}
-                    </tr>
-                    <tr className="border-t border-white/[0.07]">
-                      <th scope="row" className="p-2 align-top text-xs font-semibold uppercase tracking-wide text-stone-500">Area</th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="p-2 text-stone-300">{listing.area || "—"}</td>
-                      ))}
-                    </tr>
-                    <tr className="border-t border-white/[0.07]">
-                      <th scope="row" className="p-2 align-top text-xs font-semibold uppercase tracking-wide text-stone-500">Beds</th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="p-2 text-stone-300">{(listing.beds ?? 0) > 0 ? listing.beds : "—"}</td>
-                      ))}
-                    </tr>
-                    <tr className="border-t border-white/[0.07]">
-                      <th scope="row" className="p-2 align-top text-xs font-semibold uppercase tracking-wide text-stone-500">Baths</th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="p-2 text-stone-300">{(listing.baths ?? 0) > 0 ? listing.baths : "—"}</td>
-                      ))}
-                    </tr>
-                    <tr className="border-t border-white/[0.07]">
-                      <th scope="row" className="p-2 align-top text-xs font-semibold uppercase tracking-wide text-stone-500">Type</th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="p-2 text-stone-300">{TYPE_LABELS[listing.type] ?? listing.type ?? "—"}</td>
-                      ))}
-                    </tr>
-                    <tr className="border-t border-white/[0.07]">
-                      <th scope="row" className="p-2 align-top text-xs font-semibold uppercase tracking-wide text-stone-500">Description</th>
-                      {compareListings.map((listing) => (
-                        <td key={listing.id} className="p-2 align-top text-xs leading-5 text-stone-400">
-                          {listing.description || "No description"}
-                        </td>
-                      ))}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <ListingCompareDialog
+        open={showCompare}
+        onClose={() => setShowCompare(false)}
+        listings={compareListings}
+        maxCompare={MAX_COMPARE}
+        fallbackImage={FALLBACK_IMAGE}
+        typeLabels={TYPE_LABELS}
+        coverImage={coverImage}
+        onRemove={toggleCompare}
+      />
     </main>
   );
 }
