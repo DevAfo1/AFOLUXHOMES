@@ -23,6 +23,7 @@ import Marquee from "@/components/Marquee";
 import ListingBot from "@/components/ListingBot";
 import { Logo, PhotoWatermark, SiteWatermark } from "@/components/Logo";
 import { GOOGLE_BUSINESS_URL, OFFICE_ADDRESS } from "@/lib/companyLinks";
+import { fetchSharedListings, syncLocalListingsIfAdmin, type SharedListing } from "@/lib/sharedListings";
 
 type MenuItem = { label: string; children?: string[] };
 const NAV: MenuItem[] = [
@@ -63,11 +64,6 @@ function setMeta(attr: "name" | "property", key: string, content: string) {
   }
   el.setAttribute("content", content);
 }
-const FEATURED = [
-  { id: "f1", title: "4-Bedroom Detached Duplex", area: "Jericho GRA, Ibadan", price: "₦95,000,000", beds: 4, baths: 4, image: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60", tag: "For Sale" },
-  { id: "f2", title: "2-Bedroom Serviced Apartment", area: "Bodija, Ibadan", price: "₦2,400,000 / year", beds: 2, baths: 2, image: "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60", tag: "For Rent" },
-  { id: "f3", title: "3-Bedroom Bungalow with Garden", area: "Akobo, Ibadan", price: "₦48,500,000", beds: 3, baths: 3, image: "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=60", tag: "New" },
-];
 const STATS_RAW = [
   { icon: Home, key: "listingsLive", to: 1240, suffix: "+" },
   { icon: Users, key: "happyClients", to: 3800, suffix: "+" },
@@ -102,6 +98,38 @@ export default function App() {
   const [policy, setPolicy] = useState<null|"privacy"|"terms"|"cookies"|"refund"|"dmca">(null);
   const openPolicy=(k:typeof policy)=>{reset();setPolicy(k);requestAnimationFrame(()=>window.scrollTo({top:0,behavior:"smooth"}))};
   const [notFound, setNotFound] = useState(() => ["/404", "/not-found"].includes(window.location.pathname));
+  const [sharedListings, setSharedListings] = useState<SharedListing[]>([]);
+
+  // The front page shows the real properties the admin listed, with their uploaded pictures.
+  useEffect(() => {
+    let cancelled = false;
+    const loadShared = async () => {
+      const listings = await fetchSharedListings();
+      if (!cancelled) setSharedListings(listings);
+    };
+    void loadShared();
+    const onChange = () => void loadShared();
+    window.addEventListener("afoluxhomes:listings-changed", onChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("afoluxhomes:listings-changed", onChange);
+    };
+  }, []);
+
+  // Push old browser-only admin listings to the shared website store once.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    void (async () => {
+      const pushed = await syncLocalListingsIfAdmin();
+      if (!cancelled && pushed > 0) {
+        window.dispatchEvent(new Event("afoluxhomes:listings-changed"));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   useEffect(() => { const f = () => setScrolled(window.scrollY > 12); f(); window.addEventListener("scroll", f, { passive: true }); return () => window.removeEventListener("scroll", f); }, []);
   useEffect(() => {
@@ -155,6 +183,7 @@ export default function App() {
   useEffect(() => {
     const listingId = new URLSearchParams(window.location.search).get("listing");
     if (!listingId) return;
+    let cancelled = false;
     let found: PropertyListing | undefined;
     try {
       const local = readLocalList<PropertyListing>("afoluxhomes.properties");
@@ -164,7 +193,20 @@ export default function App() {
     } catch {
       found = PROPERTY_LISTINGS.find((listing) => listing.id === listingId);
     }
-    if (found) openListingFromBot(found);
+    if (found) {
+      openListingFromBot(found);
+      return;
+    }
+    // The listing may be a shared admin listing. Load it from the website store.
+    void (async () => {
+      const shared = await fetchSharedListings();
+      if (cancelled) return;
+      const match = shared.find((listing) => listing.id === listingId);
+      if (match) openListingFromBot(match);
+    })();
+    return () => {
+      cancelled = true;
+    };
     // Only open the shared listing once, on first load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -180,6 +222,31 @@ export default function App() {
   function goHome() { reset(); if (window.location.pathname !== "/") window.history.pushState({}, "", "/"); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   const activeDetail = detail ? getListingPage(detail) : undefined;
   const activeItem = NAV.find((n) => n.label === openMenu);
+  const featuredListings: SharedListing[] = sharedListings.length
+    ? sharedListings.slice(0, 3)
+    : PROPERTY_LISTINGS.slice(0, 3);
+  const featuredCards = featuredListings.map((listing) => {
+    const hasSharedImages = Boolean(listing.media?.images?.length);
+    const useBurnedLogo = listing.media
+      ? hasSharedImages
+        ? listing.media.imagesWatermarked !== false
+        : listing.media.video
+          ? listing.media.videoWatermarked === true
+          : false
+      : false;
+    return {
+      listing,
+      id: listing.id,
+      title: listing.title,
+      area: listing.area,
+      price: listing.price,
+      beds: listing.beds,
+      baths: listing.baths,
+      tag: listing.tag,
+      image: listing.media?.images?.[0] ?? listing.media?.videoThumbnail ?? listing.image,
+      showOverlay: !useBurnedLogo,
+    };
+  });
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#080707] text-stone-200">
@@ -320,16 +387,18 @@ export default function App() {
             <Reveal><div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("portfolio")}</p><h2 className="mt-3 font-serif text-3xl font-bold text-white sm:text-5xl">{t("featured")}</h2><p className="mt-2 text-stone-400">{t("handpicked")}</p></div>
             <button onClick={() => openDetail("New listings")} className="group inline-flex items-center gap-1 text-sm font-bold text-amber-300 hover:text-amber-100">View all<ArrowUpRight size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button></div></Reveal>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURED.map((p, i) => (
+              {featuredCards.map((p, i) => (
                 <Reveal key={p.id} delay={i * 120}><article className="group h-full overflow-hidden rounded-[1.6rem] border border-amber-400/15 bg-[#111009] transition-all duration-500 hover:-translate-y-2 hover:border-amber-400/45 hover:shadow-[0_30px_70px_rgba(0,0,0,.65)]">
                   <div className="relative h-64 overflow-hidden">
-                    <img src={p.image} alt={p.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-70" /><PhotoWatermark />
+                    <img src={p.image} alt={p.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" onError={(event) => { if (!event.currentTarget.src.endsWith("/logo/afolux-logo.jpg")) event.currentTarget.src = "/logo/afolux-logo.jpg"; }} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-70" />{p.showOverlay && <PhotoWatermark />}
                     <span className="absolute left-4 top-4 z-30 rounded-full bg-black/70 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-300 ring-1 ring-amber-300/40 backdrop-blur">{p.tag}</span>
                     <span className="absolute bottom-4 left-4 z-30 font-serif text-xl font-bold text-white">{p.price}</span>
                   </div>
                   <div className="p-6"><p className="mt-1 font-semibold text-stone-100">{p.title}</p><p className="mt-1.5 flex items-center gap-1 text-sm text-stone-400"><MapPin size={13} className="text-amber-400" />{p.area}</p>
-                  <div className="mt-5 flex items-center gap-4 border-t border-white/[0.07] pt-4 text-sm text-stone-400"><span>{p.beds} beds</span><span className="h-3 w-px bg-stone-700" /><span>{p.baths} baths</span></div></div>
+                  <div className="mt-5 flex items-center gap-4 border-t border-white/[0.07] pt-4 text-sm text-stone-400"><span>{p.beds} beds</span><span className="h-3 w-px bg-stone-700" /><span>{p.baths} baths</span>
+                    <button type="button" onClick={() => openListingFromBot(p.listing)} className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-amber-300 hover:text-amber-100">View<ArrowUpRight size={13} /></button>
+                  </div></div>
                 </article></Reveal>
               ))}
             </div>
