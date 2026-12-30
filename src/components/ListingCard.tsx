@@ -8,6 +8,7 @@ export type CardMedia = {
   images: string[];
   video: string | null;
   imagesWatermarked?: boolean;
+  videoWatermarked?: boolean;
   videoThumbnail?: string | null;
 };
 
@@ -76,8 +77,12 @@ export default function ListingCard({
   onEdit,
 }: Props) {
   const touchRef = useRef(0);
-  const showOverlayWatermark =
-    Boolean(media?.video) || !media?.images.length || media?.imagesWatermarked === false;
+  // Uploaded files already carry a burned-in logo. Only add the on-screen logo
+  // when the file has no burned-in logo (sample photos, old uploads, or a browser
+  // that could not record the video watermark).
+  const showOverlayWatermark = media?.video
+    ? media.videoWatermarked !== true
+    : !media?.images.length || media?.imagesWatermarked === false;
   const photos = media?.images.length ? media.images : [listing.image || FALLBACK_IMAGE];
   const currentIndex = Math.min(imageIndex, photos.length - 1);
   const hasGallery = !media?.video && photos.length > 1;
