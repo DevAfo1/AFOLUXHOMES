@@ -26,7 +26,8 @@ import { LISTING_EDITS_KEY, readLocalList, readLocalMap, readListingMedia } from
 import { parsePrice } from "@/lib/currencies";
 import { OFFICE_ADDRESS } from "@/lib/companyLinks";
 import Reveal from "@/components/Reveal";
-import ListingCard from "@/components/ListingCard";
+import ListingCard, { type CardMedia } from "@/components/ListingCard";
+import { fetchSharedListings, type SharedListing } from "@/lib/sharedListings";
 import { SubtleWatermark, TextWatermark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import AboutPage from "@/components/AboutPage";
@@ -125,11 +126,10 @@ function copyTextFallback(text: string) {
 
 export default function ListingDetail({ content, onBack, onOpenReviews, onContact, onEdit, isAdmin = false, focusId = null }: Props) {
   const [submittedListings, setSubmittedListings] = useState<PropertyListing[]>([]);
+  const [sharedListings, setSharedListings] = useState<SharedListing[]>([]);
   const [editedListings, setEditedListings] = useState<Record<string, PropertyListing>>({});
   const [storageError, setStorageError] = useState("");
-  const [listingMedia, setListingMedia] = useState<
-    Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean; videoThumbnail?: string | null }>
-  >({});
+  const [listingMedia, setListingMedia] = useState<Record<string, CardMedia>>({});
   const [favourites, setFavourites] = useState<string[]>([]);
   const [sort, setSort] = useState<SortKey>("newest");
   const [showSaved, setShowSaved] = useState(false);
@@ -204,12 +204,38 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
 
   useEffect(() => {
     let cancelled = false;
+    const loadShared = async () => {
+      const listings = await fetchSharedListings();
+      if (!cancelled) setSharedListings(listings);
+    };
+    void loadShared();
+    const onChange = () => void loadShared();
+    window.addEventListener("afoluxhomes:listings-changed", onChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("afoluxhomes:listings-changed", onChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     const createdUrls: string[] = [];
 
     async function loadMedia() {
-      const nextMedia: Record<string, { images: string[]; video: string | null; imagesWatermarked?: boolean; videoThumbnail?: string | null }> = {};
+      const nextMedia: Record<string, CardMedia> = {};
+      for (const listing of sharedListings) {
+        if (!listing.media) continue;
+        nextMedia[listing.id] = {
+          images: listing.media.images,
+          video: listing.media.video,
+          imagesWatermarked: listing.media.imagesWatermarked,
+          videoWatermarked: listing.media.videoWatermarked,
+          videoThumbnail: listing.media.videoThumbnail,
+        };
+      }
+      const sharedIds = new Set(sharedListings.map((listing) => listing.id));
       for (const listing of submittedListings) {
-        if (!listing.mediaId) continue;
+        if (sharedIds.has(listing.id) || !listing.mediaId) continue;
         const media = await readListingMedia(listing.mediaId);
         if (!media) continue;
         const images = media.images.map((file) => {
@@ -221,26 +247,43 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
         if (video) createdUrls.push(video);
         const videoThumbnail = media.videoThumbnail ? URL.createObjectURL(media.videoThumbnail) : null;
         if (videoThumbnail) createdUrls.push(videoThumbnail);
-        nextMedia[listing.id] = { images, video, imagesWatermarked: media.imagesWatermarked, videoThumbnail };
+        nextMedia[listing.id] = {
+          images,
+          video,
+          imagesWatermarked: media.imagesWatermarked,
+          videoWatermarked: media.videoWatermarked,
+          videoThumbnail,
+        };
       }
       if (!cancelled) setListingMedia(nextMedia);
     }
 
-    if (submittedListings.length) void loadMedia();
+    if (submittedListings.length || sharedListings.length) void loadMedia();
     else setListingMedia({});
 
     return () => {
       cancelled = true;
       createdUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [submittedListings]);
+  }, [submittedListings, sharedListings]);
 
-  const allListings = [
+  const sharedIds = new Set(sharedListings.map((listing) => listing.id));
+  const allListings: PropertyListing[] = [];
+  const seenListingIds = new Set<string>();
+  for (const listing of sharedListings) {
+    seenListingIds.add(listing.id);
+    allListings.push(listing);
+  }
+  for (const listing of [
     ...submittedListings,
-    ...PROPERTY_LISTINGS.map((listing) =>
-      editedListings[listing.id] ? { ...listing, ...editedListings[listing.id] } : listing,
+    ...PROPERTY_LISTINGS.map((base) =>
+      editedListings[base.id] ? { ...base, ...editedListings[base.id] } : base,
     ),
-  ];
+  ]) {
+    if (seenListingIds.has(listing.id)) continue;
+    seenListingIds.add(listing.id);
+    allListings.push(listing);
+  }
 
   // Listings that belong to this page (category / area / title from the menu).
   const pageListings = allListings.filter((listing) => {
@@ -496,7 +539,7 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
           <p className="mt-4 max-w-2xl text-stone-300">{content.description}</p>
           {isAdmin && (
             <p className="mt-3 text-xs text-stone-400">
-              Locally submitted listings are only visible in this browser. Use Edit on any property to change its details.
+              Listings you post are published on the website for every visitor. Use Edit on any property to change its details.
             </p>
           )}
           <SubtleWatermark className="right-5 top-5 opacity-60 sm:right-8" />
@@ -836,8 +879,8 @@ export default function ListingDetail({ content, onBack, onOpenReviews, onContac
                     saved={saved}
                     inCompare={inCompare}
                     compareFull={!inCompare && compareIds.length >= MAX_COMPARE}
-                    isLocal={listing.id.startsWith("local-")}
-                    isEdited={Boolean(editedListings[listing.id])}
+                    isLocal={listing.id.startsWith("local-") && !sharedIds.has(listing.id)}
+                    isEdited={Boolean(editedListings[listing.id]) && !sharedIds.has(listing.id)}
                     phoneShown={Boolean(showPhone[listing.id])}
                     imageIndex={imageIndex[listing.id] ?? 0}
                     expanded={Boolean(showAllImages[listing.id])}
