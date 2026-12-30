@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu, X, Phone, Mail, MapPin, Star, ChevronDown, Home, KeyRound, Tag, Users, MessageSquareQuote, ShieldCheck, TrendingUp, Clock, Globe, PlusCircle, UserPlus, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { getListingPage, type PropertyListing } from "@/data/listings";
+import { LISTING_EDITS_KEY, cn, readLocalList, readLocalMap } from "@/lib/utils";
+import { PROPERTY_LISTINGS, getListingPage, type PropertyListing } from "@/data/listings";
 import ListingDetail from "@/components/ListingDetail";
 import ContactPage from "@/components/ContactPage";
 import BlogPage from "@/components/BlogPage";
@@ -152,6 +152,22 @@ export default function App() {
     setFocusListingId(listing.id);
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }
+  useEffect(() => {
+    const listingId = new URLSearchParams(window.location.search).get("listing");
+    if (!listingId) return;
+    let found: PropertyListing | undefined;
+    try {
+      const local = readLocalList<PropertyListing>("afoluxhomes.properties");
+      const edits = readLocalMap<PropertyListing>(LISTING_EDITS_KEY);
+      const base = local.find((listing) => listing.id === listingId) ?? PROPERTY_LISTINGS.find((listing) => listing.id === listingId);
+      if (base) found = edits[base.id] ? { ...base, ...edits[base.id] } : base;
+    } catch {
+      found = PROPERTY_LISTINGS.find((listing) => listing.id === listingId);
+    }
+    if (found) openListingFromBot(found);
+    // Only open the shared listing once, on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function openBlog() { reset(); setShowBlog(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openCommunity() { reset(); setShowCommunity(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   function openAdmin(notice = "") { reset(); setAdminNotice(notice); setShowAdmin(true); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
