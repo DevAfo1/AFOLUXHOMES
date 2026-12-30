@@ -32,92 +32,9 @@ export type ListingPageContent = {
   area?: string;
 };
 
-export const PROPERTY_LISTINGS: PropertyListing[] = [
-  {
-    id: "jericho-duplex",
-    title: "4-Bedroom Detached Duplex",
-    area: "Jericho GRA, Ibadan",
-    price: "₦95,000,000",
-    beds: 4,
-    baths: 4,
-    image:
-      "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=60",
-    tag: "For Sale",
-    type: "sale",
-    description:
-      "A spacious detached family home with a private garden and secure parking.",
-  },
-  {
-    id: "bodija-apartment",
-    title: "2-Bedroom Serviced Apartment",
-    area: "Bodija, Ibadan",
-    price: "₦2,400,000 / year",
-    beds: 2,
-    baths: 2,
-    image:
-      "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=600&q=60",
-    tag: "For Rent",
-    type: "rent",
-    description:
-      "A bright, serviced apartment close to shops and everyday amenities.",
-  },
-  {
-    id: "akobo-bungalow",
-    title: "3-Bedroom Bungalow with Garden",
-    area: "Akobo, Ibadan",
-    price: "₦48,500,000",
-    beds: 3,
-    baths: 3,
-    image:
-      "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=600&q=60",
-    tag: "New",
-    type: "sale",
-    description:
-      "A welcoming bungalow with a private garden in a quiet residential area.",
-  },
-  {
-    id: "oluyole-terrace",
-    title: "3-Bedroom Modern Terrace",
-    area: "Oluyole Estate, Ibadan",
-    price: "₦3,200,000 / year",
-    beds: 3,
-    baths: 3,
-    image:
-      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=60",
-    tag: "For Rent",
-    type: "rent",
-    description:
-      "A modern terrace home in a gated estate with convenient road access.",
-  },
-  {
-    id: "alalubosa-home",
-    title: "5-Bedroom Executive Home",
-    area: "Alalubosa GRA, Ibadan",
-    price: "₦140,000,000",
-    beds: 5,
-    baths: 5,
-    image:
-      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=600&q=60",
-    tag: "Featured",
-    type: "sale",
-    description:
-      "An executive residence with generous living spaces and a landscaped compound.",
-  },
-  {
-    id: "bodija-land",
-    title: "Residential Land",
-    area: "Bodija, Ibadan",
-    price: "₦25,000,000",
-    beds: 0,
-    baths: 0,
-    image:
-      "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&q=60",
-    tag: "Land",
-    type: "land",
-    description:
-      "A residential plot in an established neighborhood. Verify title and boundaries before purchase.",
-  },
-];
+// Demo listings were removed so visitors only see the owner's real uploaded
+// properties. The list stays for the type and the deep-link fallback.
+export const PROPERTY_LISTINGS: PropertyListing[] = [];
 
 const page = (
   title: string,
