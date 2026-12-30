@@ -17,6 +17,12 @@ export type PropertyListing = {
   address?: string;
   /** Time the listing was last added or changed, in milliseconds. */
   updatedAt?: number;
+  /** Number of uploaded pictures stored for this listing. */
+  imageCount?: number;
+  hasVideo?: boolean;
+  imagesWatermarked?: boolean;
+  videoWatermarked?: boolean;
+  videoThumbnailWatermarked?: boolean;
 };
 
 export type ListingPageContent = {

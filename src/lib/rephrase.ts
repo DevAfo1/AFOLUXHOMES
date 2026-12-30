@@ -1,4 +1,4 @@
-/** Rewrite a property description. Uses the server AI when a key is set, else a light local rewriter. */
+/** Rewrite a property description. Uses the free server AI first, else a light local rewriter. */
 
 const SYNONYM_SETS: string[][][] = [
   [
@@ -124,7 +124,7 @@ export function localRephrase(input: string, variant = 0): string {
   return out;
 }
 
-/** Ask the server AI to rephrase. Falls back to the local rewriter when no key is set. */
+/** Ask the free server AI to rephrase. Falls back to the local rewriter when the AI is down. */
 export async function suggestDescription(text: string, variant = 0): Promise<string> {
   const clean = text.trim();
   if (!clean) return "";
