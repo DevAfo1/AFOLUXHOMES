@@ -3,9 +3,14 @@ const json = (response, status, body) => {
   response.end(JSON.stringify(body));
 };
 
+export const config = { maxDuration: 30 };
+
 const RATE_LIMIT = 20;
 const RATE_WINDOW_MS = 60_000;
 const hits = new Map();
+
+const SYSTEM_PROMPT =
+  "You rewrite property listing descriptions for AfoLux Homes in Ibadan, Nigeria. Keep every fact the same: prices, numbers, names, places, sizes and contacts. Use clear, simple English in 2 to 4 sentences. Return only the rewritten description, with no notes or quotes. Do not use emojis, hashtags or markdown.";
 
 function clientIp(request) {
   const forwarded = request.headers?.["x-forwarded-for"];
@@ -24,16 +29,68 @@ function isRateLimited(ip) {
   return entry.count > RATE_LIMIT;
 }
 
+function cleanSuggestion(raw) {
+  if (typeof raw !== "string") return "";
+  let text = raw.trim();
+  text = text.replace(/^(rewritten description|rewrite|suggestion)\s*:\s*/i, "");
+  text = text.replace(/^["'“”]+|["'“”]+$/g, "").trim();
+  return text;
+}
+
+async function askOpenAiStyle(service, text, timeoutMs = 18000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(service.url, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(service.headers || {}),
+      },
+      body: JSON.stringify({
+        model: service.model,
+        temperature: 0.6,
+        max_tokens: 350,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: `Rewrite this description:\n\n${text}` },
+        ],
+      }),
+    });
+    if (!response.ok) return "";
+    const data = await response.json();
+    return cleanSuggestion(data?.choices?.[0]?.message?.content);
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Free AI services that need no API key. They are tried in order. */
+const AI_SERVICES = [
+  {
+    name: "llm7",
+    url: "https://api.llm7.io/v1/chat/completions",
+    model: process.env.FREE_AI_MODEL || "gpt-oss:20b",
+  },
+  {
+    name: "pollinations",
+    url: "https://text.pollinations.ai/openai?referrer=afoluxhomes.vercel.app",
+    model: "openai-fast",
+    headers: {
+      Origin: "https://afoluxhomes.vercel.app",
+      Referer: "https://afoluxhomes.vercel.app/",
+    },
+  },
+];
+
 export default async function handler(request, response) {
   if (request.method !== "POST") {
     response.setHeader("Allow", "POST");
     return json(response, 405, { error: "Method not allowed." });
-  }
-
-  const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-  if (!OPENAI_API_KEY) {
-    // No AI key set yet. The page then uses its own built-in rewriter.
-    return json(response, 503, { error: "AI rewrite is not set up on the server." });
   }
 
   let body = request.body;
@@ -56,40 +113,14 @@ export default async function handler(request, response) {
     return json(response, 429, { error: "Too many requests. Please try again in a minute." });
   }
 
-  try {
-    const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-        temperature: 0.6,
-        max_tokens: 300,
-        messages: [
-          {
-            role: "system",
-            content:
-              "You rewrite property listing descriptions for AfoLux Homes in Ibadan, Nigeria. Keep every fact the same: prices, numbers, names, places, sizes and contacts. Use clear, simple English in 2 to 4 sentences. Return only the rewritten description, with no notes or quotes.",
-          },
-          {
-            role: "user",
-            content: `Rewrite this description:\n\n${text}`,
-          },
-        ],
-      }),
-    });
-    if (!aiResponse.ok) {
-      return json(response, 502, { error: "The AI service did not answer. Please try again." });
+  for (const service of AI_SERVICES) {
+    const suggestion = await askOpenAiStyle(service, text);
+    if (suggestion) {
+      return json(response, 200, { suggestion, service: service.name });
     }
-    const data = await aiResponse.json();
-    const suggestion = data?.choices?.[0]?.message?.content?.trim();
-    if (!suggestion) {
-      return json(response, 502, { error: "The AI service returned no text. Please try again." });
-    }
-    return json(response, 200, { suggestion });
-  } catch {
-    return json(response, 502, { error: "The AI service is not reachable. Please try again." });
   }
+
+  return json(response, 502, {
+    error: "The free AI service did not answer. Please try again.",
+  });
 }

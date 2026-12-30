@@ -1,5 +1,5 @@
 export const GOOGLE_BUSINESS_URL =
-  "https://www.google.com/maps/place?q=place_id:ChIJQSOKwbrtORARHKhcvmbdWAI";
+  "https://maps.app.goo.gl/ZwecQQktDKDUSZiP8?g_st=ic";
 
 export const PHONE_DISPLAY = "+234 816 548 5698";
 export const PHONE_TEL = "tel:+2348165485698";
