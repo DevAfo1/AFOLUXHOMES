@@ -20,10 +20,17 @@ import {
   readLocalList,
   readLocalMap,
   watermarkImageFile,
+  watermarkVideoFile,
   writeListingMedia,
   writeLocalList,
   writeLocalMap,
 } from "@/lib/utils";
+import {
+  fetchSharedListings,
+  fetchSharedMediaFiles,
+  saveSharedListing,
+  uploadListingMedia,
+} from "@/lib/sharedListings";
 import { suggestDescription } from "@/lib/rephrase";
 import { CURRENCIES, getCurrency, parsePrice } from "@/lib/currencies";
 import { PhotoWatermark } from "@/components/Logo";
@@ -46,12 +53,14 @@ type VideoItem = {
   id: string;
   file: File;
   url: string;
+  needsWatermark: boolean;
 };
 
 type VideoThumbItem = {
   id: string;
   file: File;
   url: string;
+  needsWatermark: boolean;
 };
 
 const SITE_URL = "https://afoluxhomes.vercel.app/";
@@ -205,6 +214,8 @@ export default function AddPostForm({ onBack, editing }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [savedAsEdit, setSavedAsEdit] = useState(false);
+  const [published, setPublished] = useState(false);
+  const [publishError, setPublishError] = useState("");
   const [savedListing, setSavedListing] = useState<PropertyListing | null>(null);
   const [images, setImages] = useState<ImageItem[]>([]);
   const [video, setVideo] = useState<VideoItem | null>(null);
@@ -250,22 +261,69 @@ export default function AddPostForm({ onBack, editing }: Props) {
     async function loadMedia() {
       try {
         const media = await readListingMedia(mediaId as string);
-        if (cancelled || !media) return;
-        const loadedImages = media.images.map((file) => ({
-          id: newId(),
-          file,
-          url: makeUrl(file),
-          // Anything not clearly marked as watermarked gets the logo on save.
-          needsWatermark: media.imagesWatermarked !== true,
-        }));
-        setImages(loadedImages);
-        if (media.video) {
-          setVideo({ id: newId(), file: media.video, url: makeUrl(media.video) });
+        if (cancelled) return;
+        if (media) {
+          const loadedImages = media.images.map((file) => ({
+            id: newId(),
+            file,
+            url: makeUrl(file),
+            // Anything not clearly marked as watermarked gets the logo on save.
+            needsWatermark: media.imagesWatermarked !== true,
+          }));
+          setImages(loadedImages);
+          if (media.video) {
+            setVideo({
+              id: newId(),
+              file: media.video,
+              url: makeUrl(media.video),
+              needsWatermark: media.videoWatermarked !== true,
+            });
+          }
+          if (media.videoThumbnail) {
+            setVideoThumb({
+              id: newId(),
+              file: media.videoThumbnail,
+              url: makeUrl(media.videoThumbnail),
+              needsWatermark: media.videoThumbnailWatermarked !== true,
+            });
+          } else if (media.video) {
+            void suggestVideoThumbs(media.video);
+          }
+          return;
         }
-        if (media.videoThumbnail) {
-          setVideoThumb({ id: newId(), file: media.videoThumbnail, url: makeUrl(media.videoThumbnail) });
-        } else if (media.video) {
-          void suggestVideoThumbs(media.video);
+        // No media in this browser: load the shared pictures and video of this listing.
+        if (!editing?.id) return;
+        const shared = await fetchSharedListings();
+        const found = shared.find((item) => item.id === editing.id);
+        if (cancelled || !found?.media) return;
+        const files = await fetchSharedMediaFiles(found.media);
+        if (cancelled) return;
+        setImages(
+          files.images.map((file) => ({
+            id: newId(),
+            file,
+            url: makeUrl(file),
+            // Shared files are already watermarked on the website.
+            needsWatermark: found.media?.imagesWatermarked === false,
+          })),
+        );
+        if (files.video) {
+          setVideo({
+            id: newId(),
+            file: files.video,
+            url: makeUrl(files.video),
+            needsWatermark: found.media.videoWatermarked !== true,
+          });
+        }
+        if (files.videoThumbnail) {
+          setVideoThumb({
+            id: newId(),
+            file: files.videoThumbnail,
+            url: makeUrl(files.videoThumbnail),
+            needsWatermark: found.media.videoThumbnailWatermarked !== true,
+          });
+        } else if (files.video) {
+          void suggestVideoThumbs(files.video);
         }
       } catch {
         // Keep the form usable if an old media record cannot be read.
@@ -285,7 +343,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
     setThumbsLoading(true);
     try {
       const frames = await captureVideoThumbnails(file, 4);
-      const items = frames.map((frame) => ({ id: newId(), file: frame, url: makeUrl(frame) }));
+      const items = frames.map((frame) => ({ id: newId(), file: frame, url: makeUrl(frame), needsWatermark: true }));
       setVideoThumbs((current) => {
         current.forEach((item) => revokeUrl(item.url));
         return items;
@@ -341,7 +399,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
     videoThumbs.forEach((item) => revokeUrl(item.url));
     setVideoThumb(null);
     setVideoThumbs([]);
-    setVideo({ id: newId(), file, url: makeUrl(file) });
+    setVideo({ id: newId(), file, url: makeUrl(file), needsWatermark: true });
     setError("");
     void suggestVideoThumbs(file);
   }
@@ -359,7 +417,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
       return;
     }
     if (videoThumb) revokeUrl(videoThumb.url);
-    setVideoThumb({ id: newId(), file, url: makeUrl(file) });
+    setVideoThumb({ id: newId(), file, url: makeUrl(file), needsWatermark: true });
     setError("");
   }
 
@@ -473,12 +531,13 @@ export default function AddPostForm({ onBack, editing }: Props) {
     }
 
     const hasAnyMedia = images.length > 0 || Boolean(video);
+    const listingId = editing?.id ?? `local-${Date.now()}`;
     const mediaId =
       editing?.mediaId ??
       (hasAnyMedia ? `local-media-${Date.now()}` : undefined);
 
     const listing: PropertyListing = {
-      id: editing?.id ?? `local-${Date.now()}`,
+      id: listingId,
       title,
       area,
       address: address || undefined,
@@ -503,30 +562,78 @@ export default function AddPostForm({ onBack, editing }: Props) {
     };
 
     try {
+      let finalImages: File[] = [];
+      let allImagesWatermarked = false;
+      let finalVideo: File | null = null;
+      let videoWatermarked = false;
+      let finalVideoThumb: File | null = null;
+      let videoThumbWatermarked = false;
+
       if (mediaId && (editing?.mediaId || hasAnyMedia)) {
-        const finalImages: File[] = [];
-        let allImagesWatermarked = images.length > 0;
+        allImagesWatermarked = images.length > 0;
         for (let index = 0; index < images.length; index += 1) {
           const item = images[index];
-          // Every uploaded picture gets the logo, including all 20 pictures.
+          if (!item.needsWatermark) {
+            finalImages.push(item.file);
+            continue;
+          }
+          // Every uploaded picture gets one logo, including all 20 pictures.
           setMarkProgress(`Adding logo to picture ${index + 1} of ${images.length}...`);
           const marked = await watermarkImageFile(item.file);
           if (marked === item.file) allImagesWatermarked = false;
           finalImages.push(marked);
         }
-        setMarkProgress("");
-        let finalVideoThumb: File | null = videoThumb?.file ?? null;
-        if (!finalVideoThumb && video) {
-          const picked = await captureVideoThumbnails(video.file, 4);
-          finalVideoThumb = picked[0] ?? null;
+        if (video) {
+          if (video.needsWatermark) {
+            setMarkProgress("Adding logo to the video... this can take a moment.");
+            const result = await watermarkVideoFile(video.file, (percent) => {
+              setMarkProgress(`Adding logo to the video... ${percent}%`);
+            });
+            finalVideo = result.file;
+            videoWatermarked = result.watermarked;
+          } else {
+            finalVideo = video.file;
+            videoWatermarked = true;
+          }
         }
+        if (video) {
+          if (videoThumb?.file) {
+            if (videoThumb.needsWatermark) {
+              setMarkProgress("Adding logo to the video thumbnail...");
+              finalVideoThumb = await watermarkImageFile(videoThumb.file);
+              videoThumbWatermarked = finalVideoThumb !== videoThumb.file;
+            } else {
+              finalVideoThumb = videoThumb.file;
+              videoThumbWatermarked = true;
+            }
+          }
+          if (!finalVideoThumb) {
+            setMarkProgress("Picking a video thumbnail...");
+            const picked = await captureVideoThumbnails(video.file, 4);
+            const raw = picked[0] ?? null;
+            if (raw) {
+              finalVideoThumb = await watermarkImageFile(raw);
+              videoThumbWatermarked = finalVideoThumb !== raw;
+            }
+          }
+        }
+        setMarkProgress("");
         await writeListingMedia(mediaId, {
           images: finalImages,
-          video: video?.file ?? null,
+          video: finalVideo,
           imagesWatermarked: allImagesWatermarked,
-          videoThumbnail: video ? finalVideoThumb : null,
+          videoWatermarked,
+          videoThumbnail: finalVideoThumb,
+          videoThumbnailWatermarked: videoThumbWatermarked,
         });
       }
+
+      listing.imageCount = finalImages.length;
+      listing.hasVideo = Boolean(finalVideo);
+      listing.imagesWatermarked = allImagesWatermarked;
+      listing.videoWatermarked = finalVideo ? videoWatermarked : undefined;
+      listing.videoThumbnailWatermarked = finalVideoThumb ? videoThumbWatermarked : undefined;
+
       const current = readLocalList<PropertyListing>("afoluxhomes.properties");
       const isLocalListing = current.some((item) => item.id === listing.id);
       if (editing && !isLocalListing) {
@@ -544,6 +651,32 @@ export default function AddPostForm({ onBack, editing }: Props) {
         writeLocalList("afoluxhomes.properties", [listing, ...current]);
         setSavedAsEdit(false);
       }
+
+      // Publish the listing and its watermarked pictures/video so every visitor can see it.
+      let wasPublished = false;
+      let publishNote = "";
+      try {
+        if (finalImages.length || finalVideo || finalVideoThumb) {
+          await uploadListingMedia(
+            listing.id,
+            { images: finalImages, video: finalVideo, videoThumbnail: finalVideoThumb },
+            setMarkProgress,
+          );
+        }
+        setMarkProgress("Publishing the listing...");
+        await saveSharedListing(listing);
+        wasPublished = true;
+      } catch (publishFailure) {
+        publishNote =
+          publishFailure instanceof Error
+            ? publishFailure.message
+            : "The listing could not be published to the website.";
+      } finally {
+        setMarkProgress("");
+      }
+
+      setPublished(wasPublished);
+      setPublishError(publishNote);
       setSavedListing(listing);
       setSubmitted(true);
       formElement.reset();
@@ -582,20 +715,25 @@ export default function AddPostForm({ onBack, editing }: Props) {
             {editing
               ? "Change any property details below and save your changes."
               : "Add the property details and a contact number so interested visitors can reach you."}{" "}
-            Listings submitted here are stored only in this browser and are not sent to Afoluxhomes.
+            Listings submitted here are published on the AfoLux Homes website for every visitor to see.
           </p>
 
           {submitted ? (
             <div role="status" className="mt-8 rounded-xl bg-emerald-400/10 p-5 text-emerald-200 ring-1 ring-emerald-400/30">
               <p className="flex items-center gap-2 font-semibold">
                 <CheckCircle2 size={20} />{" "}
-                {savedAsEdit ? "Property updated on this device" : "Property posted on this device"}
+                {published
+                  ? savedAsEdit
+                    ? "Property updated on the website"
+                    : "Property posted on the website"
+                  : savedAsEdit
+                    ? "Property updated on this device"
+                    : "Property posted on this device"}
               </p>
               <p className="mt-2 text-sm">
-                {savedAsEdit
-                  ? "Your changes will show on the property pages opened from this browser."
-                  : "It will appear in the property pages opened from this browser."}{" "}
-                Uploaded images and video remain available on this device until browser data is cleared.
+                {published
+                  ? "Every visitor can now see this property on the front page and on the listing pages."
+                  : `It is saved on this device only. ${publishError || "Sign in as admin and save again to publish it to the website."}`}
               </p>
               {savedListing && <ShareSection listing={savedListing} />}
               <Button onClick={onBack} className="mt-4 bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">
