@@ -283,14 +283,16 @@ export default function App() {
       <header ref={headerRef} className="sticky top-0 z-50">
         {/* top strip */}
         <div className="border-b border-amber-400/15 bg-black text-stone-400">
-          <div className="mx-auto flex max-w-7xl flex-col items-center gap-1 px-4 py-2 text-xs sm:flex-row sm:justify-between sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2"><Globe size={14} className="text-amber-400" /><span className="font-medium tracking-wide">{t("weServe")}</span><span className="hidden text-stone-300 sm:inline">— global reach, local expertise</span></div>
-            <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1">
-              {REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full px-2.5 py-1 font-medium text-stone-400 transition hover:bg-white/5 hover:text-amber-300">{r}</button>)}
-              <span className="mx-1 hidden h-3 w-px bg-stone-700 sm:inline" />
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6 sm:py-2 lg:px-8">
+            <div className="hidden items-center gap-2 sm:flex"><Globe size={14} className="text-amber-400" /><span className="font-medium tracking-wide">{t("weServe")}</span><span className="hidden text-stone-300 sm:inline">— global reach, local expertise</span></div>
+            <div className="ml-auto flex items-center gap-x-1">
+              <span className="mr-1 hidden items-center gap-x-1 sm:flex">
+                {REGIONS.map((r) => <button key={r} onClick={() => openDetail(r)} className="rounded-full px-2.5 py-1 font-medium text-stone-400 transition hover:bg-white/5 hover:text-amber-300">{r}</button>)}
+                <span className="mx-1 hidden h-3 w-px bg-stone-700 sm:inline" />
+              </span>
               <a href="tel:+2348165485698" className="hidden items-center gap-1.5 px-2 py-1 font-semibold text-amber-300 hover:text-amber-100 md:flex"><Phone size={13} /> +234 816 548 5698</a>
               <LanguageSwitcher />
-              <button onClick={openSignup} className="ml-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-1 font-bold text-black transition hover:brightness-110"><UserPlus size={12} /> {t("signUp")}</button>
+              <button onClick={openSignup} className="ml-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-1.5 font-bold text-black transition hover:brightness-110 sm:py-1"><UserPlus size={12} /> {t("signUp")}</button>
             </div>
           </div>
         </div>
@@ -412,9 +414,9 @@ export default function App() {
             </div>
           </section>
 
-          <section id="featured" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <section id="featured" className="mx-auto max-w-7xl scroll-mt-32 px-4 py-20 sm:px-6 lg:px-8">
             <Reveal><div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("portfolio")}</p><h2 className="mt-3 font-serif text-3xl font-bold text-white sm:text-5xl">{t("featured")}</h2><p className="mt-2 text-stone-400">{t("handpicked")}</p></div>
-            <button onClick={() => openDetail("New listings")} className="group inline-flex items-center gap-1 text-sm font-bold text-amber-300 hover:text-amber-100">View all<ArrowUpRight size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button></div></Reveal>
+            <button onClick={() => openDetail("New listings")} className="group inline-flex items-center gap-1 rounded-full px-2 py-2.5 text-sm font-bold text-amber-300 hover:text-amber-100">View all<ArrowUpRight size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button></div></Reveal>
             {featuredCards.length === 0 ? (
               <div className="rounded-[1.4rem] border border-dashed border-amber-400/25 bg-white/[0.03] px-6 py-12 text-center">
                 <h3 className="font-serif text-2xl font-bold text-white">New properties are coming soon</h3>
@@ -436,7 +438,7 @@ export default function App() {
                   </div>
                   <div className="p-6"><p className="mt-1 font-semibold text-stone-100">{p.title}</p><p className="mt-1.5 flex items-center gap-1 text-sm text-stone-400"><MapPin size={13} className="text-amber-400" />{p.area}</p>
                   <div className="mt-5 flex items-center gap-4 border-t border-white/[0.07] pt-4 text-sm text-stone-400"><span>{p.beds} beds</span><span className="h-3 w-px bg-stone-700" /><span>{p.baths} baths</span>
-                    <button type="button" onClick={() => openListingFromBot(p.listing)} className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-amber-300 hover:text-amber-100">View<ArrowUpRight size={13} /></button>
+                    <button type="button" onClick={() => openListingFromBot(p.listing)} className="ml-auto inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-bold text-amber-300 hover:text-amber-100">View<ArrowUpRight size={13} /></button>
                   </div></div>
                 </article></Reveal>
               ))}
@@ -451,7 +453,7 @@ export default function App() {
             </div>
           </section>
 
-          <section id="areas" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <section id="areas" className="mx-auto max-w-7xl scroll-mt-32 px-4 py-20 sm:px-6 lg:px-8">
             <Reveal><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("neighbourhoods")}</p><h2 className="mb-10 mt-3 font-serif text-3xl font-bold text-white sm:text-5xl">{t("exploreIbadan")}</h2></Reveal>
             {neighbourhoods.length > 0 ? (
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
