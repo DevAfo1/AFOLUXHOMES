@@ -222,9 +222,8 @@ export default function App() {
   function goHome() { reset(); if (window.location.pathname !== "/") window.history.pushState({}, "", "/"); requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" })); }
   const activeDetail = detail ? getListingPage(detail) : undefined;
   const activeItem = NAV.find((n) => n.label === openMenu);
-  const featuredListings: SharedListing[] = sharedListings.length
-    ? sharedListings.slice(0, 3)
-    : PROPERTY_LISTINGS.slice(0, 3);
+  // Only real listings posted by the admin are shown on the front page.
+  const featuredListings: SharedListing[] = sharedListings.slice(0, 3);
   const featuredCards = featuredListings.map((listing) => {
     const hasSharedImages = Boolean(listing.media?.images?.length);
     const useBurnedLogo = listing.media
@@ -327,7 +326,7 @@ export default function App() {
               <button onClick={openSignup} className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-stone-800 px-3 py-2 text-xs font-bold text-amber-200 ring-1 ring-amber-400/30"><UserPlus size={14} /> Sign up</button>
               <button onClick={openAddPost} className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-300 px-3 py-2 text-xs font-bold text-black"><PlusCircle size={14} /> List a property</button>
               <a href="tel:+2348165485698" className="mb-1.5 flex w-full items-center justify-center gap-1.5 rounded-full border border-stone-700 px-3 py-2 text-xs font-semibold text-stone-200"><Phone size={14} className="text-amber-300" /> Call +234 816 548 5698</a>
-              <button onClick={openReviews} className="mb-2 flex w-full items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-2 text-xs font-medium text-stone-200 ring-1 ring-white/10"><Star size={13} className="fill-amber-400 text-amber-400" /> Client reviews</button>
+              <button onClick={openReviews} className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-2 text-xs font-medium text-stone-200 ring-1 ring-white/10"><Star size={13} className="fill-amber-400 text-amber-400" /> Client reviews</button>
               {NAV.map((item) => item.children ? (
                 <div key={item.label} className="border-b border-white/[0.06]">
                   <button type="button" onClick={() => setOpenMenu((c) => (c === item.label ? null : item.label))} aria-expanded={openMenu === item.label} className="flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-stone-400 hover:text-amber-200">{item.label}<ChevronDown size={14} className={cn("transition-transform", openMenu === item.label && "rotate-180")} /></button>
@@ -386,6 +385,16 @@ export default function App() {
           <section id="featured" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
             <Reveal><div className="mb-10 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.34em] text-amber-400">{t("portfolio")}</p><h2 className="mt-3 font-serif text-3xl font-bold text-white sm:text-5xl">{t("featured")}</h2><p className="mt-2 text-stone-400">{t("handpicked")}</p></div>
             <button onClick={() => openDetail("New listings")} className="group inline-flex items-center gap-1 text-sm font-bold text-amber-300 hover:text-amber-100">View all<ArrowUpRight size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></button></div></Reveal>
+            {featuredCards.length === 0 ? (
+              <div className="rounded-[1.4rem] border border-dashed border-amber-400/25 bg-white/[0.03] px-6 py-12 text-center">
+                <h3 className="font-serif text-2xl font-bold text-white">New properties are coming soon</h3>
+                <p className="mx-auto mt-3 max-w-lg text-stone-400">No property has been listed on the website yet. Call our team or list your property and it will appear here.</p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  <a href="tel:+2348165485698"><Button className="bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold"><Phone size={15} className="mr-2" /> Call an agent</Button></a>
+                  <Button variant="outline" onClick={openAddPost}><PlusCircle size={15} className="mr-2" /> List a property</Button>
+                </div>
+              </div>
+            ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {featuredCards.map((p, i) => (
                 <Reveal key={p.id} delay={i * 120}><article className="group h-full overflow-hidden rounded-[1.6rem] border border-amber-400/15 bg-[#111009] transition-all duration-500 hover:-translate-y-2 hover:border-amber-400/45 hover:shadow-[0_30px_70px_rgba(0,0,0,.65)]">
@@ -402,6 +411,7 @@ export default function App() {
                 </article></Reveal>
               ))}
             </div>
+            )}
           </section>
 
           <section className="border-y border-amber-400/15 bg-white/[0.02]">
