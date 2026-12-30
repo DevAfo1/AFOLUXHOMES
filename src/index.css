@@ -13,4 +13,4 @@ button{cursor:pointer}
 @keyframes slidein{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .animate-in{animation:fadein .25s ease both}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
-@media (min-width:1280px) and (max-width:1439px){header nav[aria-label="Primary"]{display:none!important}header div.ml-auto.hidden.items-center[class~="xl:flex"]{display:none!important}header div.relative[class~="xl:block"]{display:none!important}header button[class~="xl:hidden"]{display:inline-flex!important}header #mobile-menu{display:block!important}}
+@media (min-width:1280px) and (max-width:1499px){header nav[aria-label="Primary"]{display:none!important}header div.ml-auto.hidden.items-center[class~="xl:flex"]{display:none!important}header div.relative[class~="xl:block"]{display:none!important}header button[class~="xl:hidden"]{display:inline-flex!important}header #mobile-menu{display:block!important}}
