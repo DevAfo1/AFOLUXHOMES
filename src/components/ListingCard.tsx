@@ -1,5 +1,5 @@
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Clock, Heart, MapPin, MessageCircle, Pencil, Phone, Search, Share2, ShieldCheck } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { PropertyListing } from "@/data/listings";
 import PropertyMap from "@/components/PropertyMap";
 import { PhotoWatermark } from "@/components/Logo";
@@ -77,6 +77,7 @@ export default function ListingCard({
   onEdit,
 }: Props) {
   const touchRef = useRef(0);
+  const [descOpen, setDescOpen] = useState(false);
   // Uploaded files already carry a burned-in logo. Only add the on-screen logo
   // when the file has no burned-in logo (sample photos, old uploads, or a browser
   // that could not record the video watermark).
@@ -148,7 +149,7 @@ export default function ListingCard({
             onClick={() => onToggleFavourite(listing.id)}
             aria-label={saved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`}
             aria-pressed={saved}
-            className={`absolute right-3 top-3 z-30 rounded-full p-2 ring-1 backdrop-blur transition ${
+            className={`absolute right-3 top-3 z-30 rounded-full p-3 ring-1 backdrop-blur transition ${
               saved
                 ? "bg-amber-400 text-black ring-amber-300"
                 : "bg-black/70 text-stone-200 ring-white/20 hover:bg-amber-400 hover:text-black"
@@ -161,7 +162,7 @@ export default function ListingCard({
               type="button"
               onClick={() => onEdit(listing)}
               aria-label={`Edit ${listing.title}`}
-              className="absolute right-3 top-14 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-xs font-bold text-amber-200 ring-1 ring-amber-300/40 backdrop-blur transition hover:bg-amber-400 hover:text-black"
+              className="absolute right-3 top-14 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3.5 py-2 text-xs font-bold text-amber-200 ring-1 ring-amber-300/40 backdrop-blur transition hover:bg-amber-400 hover:text-black"
             >
               <Pencil size={13} /> Edit
             </button>
@@ -172,7 +173,7 @@ export default function ListingCard({
                 type="button"
                 onClick={() => onStepImage(listing, photos.length, -1)}
                 aria-label="Previous photo"
-                className="absolute left-3 top-1/2 z-30 -translate-y-1/2 rounded-full bg-black/70 p-2 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-amber-400 hover:text-black"
+                className="absolute left-3 top-1/2 z-30 -translate-y-1/2 rounded-full bg-black/70 p-2.5 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-amber-400 hover:text-black"
               >
                 <ChevronLeft size={16} />
               </button>
@@ -180,7 +181,7 @@ export default function ListingCard({
                 type="button"
                 onClick={() => onStepImage(listing, photos.length, 1)}
                 aria-label="Next photo"
-                className="absolute right-3 top-1/2 z-30 -translate-y-1/2 rounded-full bg-black/70 p-2 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-amber-400 hover:text-black"
+                className="absolute right-3 top-1/2 z-30 -translate-y-1/2 rounded-full bg-black/70 p-2.5 text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-amber-400 hover:text-black"
               >
                 <ChevronRight size={16} />
               </button>
@@ -198,7 +199,7 @@ export default function ListingCard({
           <button
             type="button"
             onClick={() => onView(listing)}
-            className="mt-1 text-left font-semibold text-stone-100 underline-offset-2 hover:text-amber-200 hover:underline"
+            className="mt-1 block w-full rounded-lg py-1 text-left font-semibold text-stone-100 underline-offset-2 hover:text-amber-200 hover:underline"
           >
             {listing.title}
           </button>
@@ -212,9 +213,20 @@ export default function ListingCard({
             <Clock size={12} /> {posted}
           </p>
           {listing.description && (
-            <p className="mt-3 text-sm leading-6 text-stone-400">
-              {listing.description}
-            </p>
+            <div className="mt-3">
+              <p className={`whitespace-pre-line break-words text-sm leading-6 text-stone-400 ${descOpen ? "" : "line-clamp-4"}`}>
+                {listing.description}
+              </p>
+              {listing.description.length > 200 && (
+                <button
+                  type="button"
+                  onClick={() => setDescOpen((value) => !value)}
+                  className="mt-1 inline-flex items-center rounded-full py-2 pr-2 text-xs font-bold text-amber-300 underline-offset-2 hover:text-amber-100 hover:underline"
+                >
+                  {descOpen ? "Show less" : "Read full description"}
+                </button>
+              )}
+            </div>
           )}
           <PropertyMap
             address={[listing.address, listing.area, "Nigeria"].filter(Boolean).join(", ")}
@@ -252,7 +264,7 @@ export default function ListingCard({
                 <button
                   type="button"
                   onClick={() => onToggleShowAll(listing.id)}
-                  className="mt-2 text-xs font-semibold text-amber-300 underline-offset-2 hover:underline"
+                  className="mt-2 inline-flex w-full items-center justify-center rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black"
                 >
                   {expanded ? "Show fewer photos" : `Show all ${photos.length} photos`}
                 </button>
@@ -275,7 +287,7 @@ export default function ListingCard({
                 onRemember(listing.id);
                 onContact(listing);
               }}
-              className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black"
+              className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/10 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black"
             >
               <Phone size={14} /> Contact about this property
               <ArrowUpRight size={13} />
@@ -285,14 +297,14 @@ export default function ListingCard({
               target="_blank"
               rel="noreferrer"
               onClick={() => onRemember(listing.id)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-3.5 py-2 text-xs font-bold text-black transition hover:brightness-95"
+              className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2.5 text-xs font-bold text-black transition hover:brightness-95"
             >
               <MessageCircle size={14} /> WhatsApp
             </a>
             <button
               type="button"
               onClick={() => onTogglePhone(listing.id)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
             >
               <Phone size={13} /> {phoneShown ? listing.contact || DEFAULT_CONTACT : "Show phone number"}
             </button>
@@ -300,7 +312,7 @@ export default function ListingCard({
               type="button"
               onClick={() => void onShare(listing)}
               aria-label={`Share ${listing.title}`}
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
             >
               {shareLabel === "Link copied" || shareLabel === "Shared" ? <Check size={13} /> : <Share2 size={13} />}
               {shareLabel || "Share"}
@@ -308,18 +320,18 @@ export default function ListingCard({
             <button
               type="button"
               onClick={() => onSimilar(listing)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
             >
               <Search size={13} /> Similar
             </button>
-            <label className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200">
+            <label className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200">
               <input
                 type="checkbox"
                 checked={inCompare}
                 disabled={compareFull}
                 onChange={() => onToggleCompare(listing.id)}
                 aria-label={`Compare ${listing.title}`}
-                className="h-3.5 w-3.5 accent-amber-400"
+                className="h-4 w-4 accent-amber-400"
               />
               Compare
             </label>
@@ -393,7 +405,7 @@ export default function ListingCard({
               onClick={() => onToggleFavourite(listing.id)}
               aria-label={saved ? `Remove ${listing.title} from saved` : `Save ${listing.title}`}
               aria-pressed={saved}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold transition ${
                 saved
                   ? "bg-amber-400 text-black"
                   : "border border-white/20 bg-white/[0.04] text-stone-200 hover:border-amber-300 hover:text-amber-200"
@@ -407,7 +419,7 @@ export default function ListingCard({
               rel="noreferrer"
               onClick={() => onRemember(listing.id)}
               aria-label={`WhatsApp about ${listing.title}`}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-bold text-black transition hover:brightness-95"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#25D366] px-3.5 py-2.5 text-xs font-bold text-black transition hover:brightness-95"
             >
               <MessageCircle size={13} /> WhatsApp
             </a>
@@ -415,7 +427,7 @@ export default function ListingCard({
               type="button"
               onClick={() => void onShare(listing)}
               aria-label={`Share ${listing.title}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
             >
               {shareLabel === "Link copied" || shareLabel === "Shared" ? <Check size={13} /> : <Share2 size={13} />}
               {shareLabel || "Share"}
@@ -423,18 +435,18 @@ export default function ListingCard({
             <button
               type="button"
               onClick={() => onSimilar(listing)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200"
             >
               <Search size={13} /> Similar
             </button>
-            <label className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200">
+            <label className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-3.5 py-2.5 text-xs font-bold text-stone-200 transition hover:border-amber-300 hover:text-amber-200">
               <input
                 type="checkbox"
                 checked={inCompare}
                 disabled={compareFull}
                 onChange={() => onToggleCompare(listing.id)}
                 aria-label={`Compare ${listing.title}`}
-                className="h-3.5 w-3.5 accent-amber-400"
+                className="h-4 w-4 accent-amber-400"
               />
               Compare
             </label>
