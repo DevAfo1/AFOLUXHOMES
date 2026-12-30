@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /api/listings
+Disallow: /api/rephrase
+Disallow: /api/newsletter
+Disallow: /api/page
+Disallow: /api/sitemap
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Yandex
+Allow: /
+
+Sitemap: https://afoluxhomes.vercel.app/sitemap.xml
+Host: https://afoluxhomes.vercel.app

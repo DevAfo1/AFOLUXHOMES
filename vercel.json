@@ -1,6 +1,25 @@
 {
   "rewrites": [
     { "source": "/rss.xml", "destination": "/api/rss" },
-    { "source": "/blog", "destination": "/index.html" }
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    {
+      "source": "/((?!api/|assets/|dive/|fonts/|logo/|ceo/|favicon|BingSiteAuth|rss|robots|sitemap|indexnow|afoluxhomes-seo).*)",
+      "has": [{ "type": "header", "key": "user-agent", "value": "(?i).*(googlebot|google-inspectiontool|bingbot|msnbot|yandex|duckduckbot|baiduspider|applebot|slurp|facebookexternalhit|facebot|twitterbot|linkedinbot|whatsapp|telegrambot|slackbot|discordbot|pinterest|embedly|crawler|spider|bot\\b).*" }],
+      "destination": "/api/page?path=/$1"
+    },
+    { "source": "/property/:id", "destination": "/?listing=:id" },
+    { "source": "/blog/:slug", "destination": "/?post=:slug" },
+    { "source": "/about", "destination": "/api/page?path=/about" },
+    { "source": "/contact", "destination": "/api/page?path=/contact" },
+    { "source": "/faq", "destination": "/api/page?path=/faq" },
+    { "source": "/careers", "destination": "/api/page?path=/careers" },
+    { "source": "/office", "destination": "/api/page?path=/office" },
+    { "source": "/blog", "destination": "/api/page?path=/blog" },
+    { "source": "/area/:slug", "destination": "/api/page?path=/area/:slug" },
+    { "source": "/buy-property-in-ibadan", "destination": "/api/page?path=/buy-property-in-ibadan" },
+    { "source": "/rent-property-in-ibadan", "destination": "/api/page?path=/rent-property-in-ibadan" },
+    { "source": "/luxury-homes-in-ibadan", "destination": "/api/page?path=/luxury-homes-in-ibadan" },
+    { "source": "/land-for-sale-in-ibadan", "destination": "/api/page?path=/land-for-sale-in-ibadan" },
+    { "source": "/houses-in-ibadan-gra", "destination": "/api/page?path=/houses-in-ibadan-gra" }
   ]
 }
