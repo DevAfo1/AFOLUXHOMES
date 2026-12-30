@@ -65,7 +65,8 @@ export async function saveSharedListing(listing: PropertyListing): Promise<void>
   }
 }
 
-const CHUNK_BYTES = 700 * 1024;
+// Larger parts mean fewer round trips on slow mobile data. The server accepts up to 4 MB of base64.
+const CHUNK_BYTES = 2 * 1024 * 1024;
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

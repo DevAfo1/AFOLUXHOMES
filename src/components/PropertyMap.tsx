@@ -31,7 +31,7 @@ export default function PropertyMap({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${className} inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black`}
+        className={`${className} inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400 hover:text-black`}
       >
         <Map size={14} /> {triggerLabel}
       </button>
@@ -57,7 +57,7 @@ export default function PropertyMap({
             type="button"
             onClick={() => setOpen(false)}
             aria-label={`Close ${panelLabel.toLowerCase()}`}
-            className="rounded-full p-1 text-stone-400 hover:bg-white/10 hover:text-white"
+            className="rounded-full p-2 text-stone-400 hover:bg-white/10 hover:text-white"
           >
             <X size={14} />
           </button>
