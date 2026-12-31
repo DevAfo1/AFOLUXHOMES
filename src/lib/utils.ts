@@ -23,8 +23,8 @@ export async function watermarkImageFile(file: File): Promise<File> {
   try {
     const mark = await loadLogoMark();
     const bmp = await createImageBitmap(file);
-    // Keep big phone photos light: shrink anything wider than 1920px before storing.
-    const scale = Math.min(1, 1920 / bmp.width);
+    // Keep big phone photos light: shrink anything wider than 1600px before storing.
+    const scale = Math.min(1, 1600 / bmp.width);
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bmp.width * scale));
     canvas.height = Math.max(1, Math.round(bmp.height * scale));
@@ -37,7 +37,7 @@ export async function watermarkImageFile(file: File): Promise<File> {
     ctx.save(); ctx.globalAlpha = 0.92; ctx.shadowColor = "rgba(0,0,0,.8)"; ctx.shadowBlur = 8;
     // transparent gold logo only — NO backing plate/background burned into the photo
     ctx.drawImage(mark, x, y, mw, mh); ctx.restore();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.88));
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
     return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + "-afolux.jpg", { type: "image/jpeg" }) : file;
   } catch { return file; }
 }
