@@ -32,10 +32,30 @@ export async function fetchSharedListings(): Promise<SharedListing[]> {
   }
 }
 
-async function getAdminToken(): Promise<string | null> {
+async function refreshAdminSession(): Promise<void> {
+  try {
+    await supabase.auth.refreshSession();
+  } catch {
+    // Use the current token when the refresh fails.
+  }
+}
+
+/** Get the admin sign-in token. Refreshes it when it is old, so a long phone session still publishes. */
+async function getAdminToken(forceFresh = false): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
-    return data.session?.access_token ?? null;
+    const session = data.session;
+    if (!session) return null;
+    const expiresAt = typeof session.expires_at === "number" ? session.expires_at * 1000 : 0;
+    if (forceFresh || (expiresAt > 0 && expiresAt < Date.now() + 60000)) {
+      try {
+        const { data: fresh } = await supabase.auth.refreshSession();
+        if (fresh.session?.access_token) return fresh.session.access_token;
+      } catch {
+        // Fall back to the token we already have.
+      }
+    }
+    return session.access_token ?? null;
   } catch {
     return null;
   }
@@ -55,11 +75,11 @@ async function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Save a listing to the shared website store. Needs an admin sign-in. Tries 4 times. */
+/** Save a listing to the shared website store. Needs an admin sign-in. Tries 5 times. */
 export async function saveSharedListing(listing: PropertyListing): Promise<void> {
   let lastError = "The website could not save the listing.";
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const token = await getAdminToken();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const token = await getAdminToken(attempt > 0);
     if (!token) throw new Error("Admin sign-in is required to publish a listing.");
     try {
       const response = await fetch("/api/listings", {
@@ -70,10 +90,14 @@ export async function saveSharedListing(listing: PropertyListing): Promise<void>
       if (response.ok) return;
       lastError = await errorText(response, "The website could not save the listing.");
       if (response.status === 400) break;
+      if (response.status === 401 || response.status === 403) {
+        await refreshAdminSession();
+        lastError = "Your admin sign-in expired. Reload the page, sign in again and save.";
+      }
     } catch {
-      lastError = "The connection dropped. Check your network and try again.";
+      lastError = "The connection dropped. Keep the page open and try again.";
     }
-    if (attempt < 3) await wait(1200 * (attempt + 1));
+    if (attempt < 4) await wait(1200 * (attempt + 1));
   }
   throw new Error(lastError);
 }
@@ -94,7 +118,6 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 async function uploadOne(
-  token: string,
   listingId: string,
   kind: "image" | "video" | "video_thumb",
   index: number,
@@ -113,8 +136,10 @@ async function uploadOne(
     const data = await blobToBase64(part);
     let done = false;
     let uploadError = "The picture or video could not be uploaded.";
-    for (let attempt = 0; attempt < 3 && !done; attempt += 1) {
+    for (let attempt = 0; attempt < 4 && !done; attempt += 1) {
       try {
+        const token = await getAdminToken(attempt > 0);
+        if (!token) throw new Error("Admin sign-in is required to publish pictures and videos.");
         const response = await fetch("/api/media", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -133,11 +158,19 @@ async function uploadOne(
           break;
         }
         uploadError = await errorText(response, "The picture or video could not be uploaded.");
-        if (response.status === 400 || response.status === 403) break;
-      } catch {
+        if (response.status === 400) break;
+        if (response.status === 401 || response.status === 403) {
+          await refreshAdminSession();
+          uploadError = "Your admin sign-in expired. Reload the page, sign in again and save.";
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith("Admin sign-in")) {
+          uploadError = error.message;
+          break;
+        }
         uploadError = "The connection dropped while uploading.";
       }
-      if (attempt < 2) await wait(1500 * (attempt + 1));
+      if (attempt < 3) await wait(1500 * (attempt + 1));
     }
     if (!done) throw new Error(uploadError);
   }
@@ -158,11 +191,11 @@ export async function uploadListingMedia(
   const token = await getAdminToken();
   if (!token) throw new Error("Admin sign-in is required to publish pictures and videos.");
   for (let index = 0; index < media.images.length; index += 1) {
-    await uploadOne(token, listingId, "image", index, media.images[index], onProgress, media.images.length);
+    await uploadOne(listingId, "image", index, media.images[index], onProgress, media.images.length);
   }
-  if (media.video) await uploadOne(token, listingId, "video", 0, media.video, onProgress);
+  if (media.video) await uploadOne(listingId, "video", 0, media.video, onProgress);
   if (media.videoThumbnail) {
-    await uploadOne(token, listingId, "video_thumb", 0, media.videoThumbnail, onProgress);
+    await uploadOne(listingId, "video_thumb", 0, media.videoThumbnail, onProgress);
   }
 }
 
@@ -189,11 +222,23 @@ export async function fetchSharedMediaFiles(media: SharedMedia): Promise<{
   return { images, video, videoThumbnail: thumb };
 }
 
+let syncInFlight: Promise<number> | null = null;
+
 /**
- * One-time push of the admin's old browser-only listings to the shared website store.
- * Runs only when an admin is signed in and has local listings that are not shared yet.
+ * Push the admin's browser-only listings to the shared website store.
+ * Runs when an admin signs in. Each listing is saved first (small request), then its pictures and video.
  */
 export async function syncLocalListingsIfAdmin(): Promise<number> {
+  if (syncInFlight) return syncInFlight;
+  syncInFlight = runLocalSync()
+    .catch(() => 0)
+    .finally(() => {
+      syncInFlight = null;
+    });
+  return syncInFlight;
+}
+
+async function runLocalSync(): Promise<number> {
   const token = await getAdminToken();
   if (!token) return 0;
   let local: PropertyListing[] = [];
@@ -207,11 +252,28 @@ export async function syncLocalListingsIfAdmin(): Promise<number> {
   const items = [...local, ...Object.values(edits)];
   if (!items.length) return 0;
   const shared = await fetchSharedListings();
-  const sharedIds = new Set(shared.map((item) => item.id));
+  const byId = new Map(shared.map((item) => [item.id, item]));
   let pushed = 0;
   for (const item of items) {
-    if (sharedIds.has(item.id)) continue;
+    const existing = byId.get(item.id);
+    const sharedImages = existing?.media?.images?.length ?? 0;
+    const sharedVideo = Boolean(existing?.media?.video);
+    const wantImages = Math.max(item.imageCount ?? 0, 0);
+    const wantVideo = Boolean(item.hasVideo);
+    if (!existing) {
+      try {
+        // Save the listing text first so it is live on every device at once.
+        await saveSharedListing(item);
+        pushed += 1;
+      } catch {
+        continue;
+      }
+    } else if (sharedImages >= wantImages && (sharedVideo || !wantVideo)) {
+      continue;
+    }
     try {
+      const needImages = !existing || sharedImages < wantImages;
+      const needVideo = wantVideo && !sharedVideo;
       let images: File[] = [];
       let video: File | null = null;
       let thumb: File | null = null;
@@ -222,16 +284,18 @@ export async function syncLocalListingsIfAdmin(): Promise<number> {
         const media = await readListingMedia(item.mediaId);
         if (media) {
           imagesWatermarked = media.images.length > 0;
-          for (const file of media.images) {
-            if (media.imagesWatermarked === true) {
-              images.push(file);
-            } else {
-              const marked = await watermarkImageFile(file);
-              if (marked === file) imagesWatermarked = false;
-              images.push(marked);
+          if (needImages) {
+            for (const file of media.images) {
+              if (media.imagesWatermarked === true) {
+                images.push(file);
+              } else {
+                const marked = await watermarkImageFile(file);
+                if (marked === file) imagesWatermarked = false;
+                images.push(marked);
+              }
             }
           }
-          if (media.video) {
+          if (needVideo && media.video) {
             if (media.videoWatermarked === true) {
               video = media.video;
               videoWatermarked = true;
@@ -241,7 +305,7 @@ export async function syncLocalListingsIfAdmin(): Promise<number> {
               videoWatermarked = result.watermarked;
             }
           }
-          if (media.videoThumbnail) {
+          if (needVideo && media.videoThumbnail) {
             if (media.videoThumbnailWatermarked === true) {
               thumb = media.videoThumbnail;
               thumbWatermarked = true;
@@ -258,15 +322,15 @@ export async function syncLocalListingsIfAdmin(): Promise<number> {
       await saveSharedListing({
         ...item,
         mediaId: images.length || video ? item.mediaId : item.mediaId,
-        imageCount: images.length,
-        hasVideo: Boolean(video),
-        imagesWatermarked,
-        videoWatermarked,
-        videoThumbnailWatermarked: thumbWatermarked,
+        imageCount: existing ? Math.max(sharedImages, images.length) : images.length,
+        hasVideo: Boolean(video) || sharedVideo,
+        imagesWatermarked: images.length ? imagesWatermarked : existing?.media?.imagesWatermarked !== false,
+        videoWatermarked: video ? videoWatermarked : existing?.media?.videoWatermarked === true,
+        videoThumbnailWatermarked: thumb ? thumbWatermarked : existing?.media?.videoThumbnailWatermarked === true,
       });
       pushed += 1;
     } catch {
-      // Keep the other listings; the admin can save this one again from the form.
+      // The listing is already live. The rest of the pictures or the video can finish on the next load.
     }
   }
   return pushed;
