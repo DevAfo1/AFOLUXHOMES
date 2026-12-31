@@ -51,18 +51,31 @@ async function errorText(response: Response, fallback: string) {
   return fallback;
 }
 
-/** Save a listing to the shared website store. Needs an admin sign-in. */
+async function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Save a listing to the shared website store. Needs an admin sign-in. Tries 4 times. */
 export async function saveSharedListing(listing: PropertyListing): Promise<void> {
-  const token = await getAdminToken();
-  if (!token) throw new Error("Admin sign-in is required to publish a listing.");
-  const response = await fetch("/api/listings", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ listing }),
-  });
-  if (!response.ok) {
-    throw new Error(await errorText(response, "The website could not save the listing."));
+  let lastError = "The website could not save the listing.";
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const token = await getAdminToken();
+    if (!token) throw new Error("Admin sign-in is required to publish a listing.");
+    try {
+      const response = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ listing }),
+      });
+      if (response.ok) return;
+      lastError = await errorText(response, "The website could not save the listing.");
+      if (response.status === 400) break;
+    } catch {
+      lastError = "The connection dropped. Check your network and try again.";
+    }
+    if (attempt < 3) await wait(1200 * (attempt + 1));
   }
+  throw new Error(lastError);
 }
 
 // Upload each file in one request where possible. The server accepts up to 4 MB of base64.
@@ -98,22 +111,35 @@ async function uploadOne(
   for (let chunk = 0; chunk < total; chunk += 1) {
     const part = file.slice(chunk * CHUNK_BYTES, (chunk + 1) * CHUNK_BYTES);
     const data = await blobToBase64(part);
-    const response = await fetch("/api/media", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        listingId,
-        kind,
-        index,
-        mime: file.type || "application/octet-stream",
-        chunk,
-        total,
-        data,
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(await errorText(response, "The picture or video could not be uploaded."));
+    let done = false;
+    let uploadError = "The picture or video could not be uploaded.";
+    for (let attempt = 0; attempt < 3 && !done; attempt += 1) {
+      try {
+        const response = await fetch("/api/media", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            listingId,
+            kind,
+            index,
+            mime: file.type || "application/octet-stream",
+            chunk,
+            total,
+            data,
+          }),
+        });
+        if (response.ok) {
+          done = true;
+          break;
+        }
+        uploadError = await errorText(response, "The picture or video could not be uploaded.");
+        if (response.status === 400 || response.status === 403) break;
+      } catch {
+        uploadError = "The connection dropped while uploading.";
+      }
+      if (attempt < 2) await wait(1500 * (attempt + 1));
     }
+    if (!done) throw new Error(uploadError);
   }
 }
 
