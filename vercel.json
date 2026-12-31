@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    { "source": "/properties/for-sale", "destination": "/buy-property-in-ibadan", "permanent": true },
+    { "source": "/properties/for-rent", "destination": "/rent-property-in-ibadan", "permanent": true },
+    { "source": "/properties/luxury-homes", "destination": "/luxury-homes-in-ibadan", "permanent": true },
+    { "source": "/properties/land-for-sale", "destination": "/land-for-sale-in-ibadan", "permanent": true },
+    { "source": "/locations/:slug", "destination": "/area/:slug", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/rss.xml", "destination": "/api/rss" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
@@ -20,6 +27,17 @@
     { "source": "/rent-property-in-ibadan", "destination": "/api/page?path=/rent-property-in-ibadan" },
     { "source": "/luxury-homes-in-ibadan", "destination": "/api/page?path=/luxury-homes-in-ibadan" },
     { "source": "/land-for-sale-in-ibadan", "destination": "/api/page?path=/land-for-sale-in-ibadan" },
-    { "source": "/houses-in-ibadan-gra", "destination": "/api/page?path=/houses-in-ibadan-gra" }
+    { "source": "/houses-in-ibadan-gra", "destination": "/api/page?path=/houses-in-ibadan-gra" },
+    { "source": "/property-management", "destination": "/api/page?path=/property-management" },
+    { "source": "/property-development", "destination": "/api/page?path=/property-development" },
+    { "source": "/property-valuation", "destination": "/api/page?path=/property-valuation" },
+    { "source": "/real-estate-consulting", "destination": "/api/page?path=/real-estate-consulting" },
+    { "source": "/book-property-inspection", "destination": "/api/page?path=/book-property-inspection" },
+    { "source": "/property-buying-guide", "destination": "/api/page?path=/property-buying-guide" },
+    { "source": "/property-verification-guide", "destination": "/api/page?path=/property-verification-guide" },
+    { "source": "/diaspora-property-investment", "destination": "/api/page?path=/diaspora-property-investment" },
+    { "source": "/diaspora-property-investment/:region", "destination": "/api/page?path=/diaspora-property-investment/:region" },
+    { "source": "/privacy-policy", "destination": "/api/page?path=/privacy-policy" },
+    { "source": "/terms-and-conditions", "destination": "/api/page?path=/terms-and-conditions" }
   ]
 }

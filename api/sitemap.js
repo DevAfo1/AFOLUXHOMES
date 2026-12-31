@@ -1,9 +1,12 @@
 // Dynamic sitemap.xml. Reads live listings from the shared store.
 
+import { AREAS, LANDINGS } from "./content.js";
+import { extraAreas, EXTRA_PAGE_SLUGS } from "./seo-pages.js";
+
 const SITE = "https://afoluxhomes.vercel.app";
 const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const AREA_SLUGS = ["old-bodija", "bodija", "ikolaba-gra", "iyaganku-gra", "aerodrome-gra-phase-3", "jericho", "akobo", "apata", "oluyole", "alalubosa", "agodi", "ring-road", "challenge", "moniya", "iwo-road"];
-const LANDINGS = ["buy-property-in-ibadan", "rent-property-in-ibadan", "luxury-homes-in-ibadan", "land-for-sale-in-ibadan", "houses-in-ibadan-gra"];
+const AREA_SLUGS = [...AREAS, ...extraAreas].map((a) => a.slug);
+const LANDING_SLUGS = LANDINGS.map((l) => l.slug);
 const STATIC = ["/", "/about", "/contact", "/faq", "/careers", "/office", "/blog"];
 
 async function fetchListings(host) {
@@ -32,8 +35,9 @@ export default async function handler(req, res) {
   const urls = [];
   const add = (loc, lastmod, priority = "0.7", changefreq = "weekly") => urls.push({ loc, lastmod, priority, changefreq });
   for (const p of STATIC) add(`${SITE}${p === "/" ? "/" : p}`, today, p === "/" ? "1.0" : "0.6");
-  for (const l of LANDINGS) add(`${SITE}/${l}`, today, "0.9");
+  for (const l of LANDING_SLUGS) add(`${SITE}/${l}`, today, "0.9");
   for (const a of AREA_SLUGS) add(`${SITE}/area/${a}`, today, "0.8");
+  for (const p of EXTRA_PAGE_SLUGS) add(`${SITE}/${p}`, today, p.startsWith("privacy") || p.startsWith("terms") ? "0.3" : "0.7");
   const listings = await fetchListings(host);
   for (const l of listings) {
     const lastmod = l.updatedAt ? new Date(Number(l.updatedAt)).toISOString().slice(0, 10) : today;
@@ -47,7 +51,7 @@ export default async function handler(req, res) {
   }
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${u.lastmod}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`).join("\n")}\n</urlset>\n`;
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
-  res.setHeader("Cache-Control", "public, s-maxage=600, stale-while-revalidate=1200");
+  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
   res.status(200);
   return res.end(xml);
 }
