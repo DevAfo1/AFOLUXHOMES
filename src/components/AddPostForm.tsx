@@ -227,6 +227,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
   const [rewriting, setRewriting] = useState(false);
   const [rewriteVariant, setRewriteVariant] = useState(0);
   const [markProgress, setMarkProgress] = useState("");
+  const [videoNote, setVideoNote] = useState("");
   const [mediaLoading, setMediaLoading] = useState(Boolean(editing?.mediaId));
   const [dragImageId, setDragImageId] = useState<string | null>(null);
   const urlsRef = useRef<Set<string>>(new Set());
@@ -568,8 +569,10 @@ export default function AddPostForm({ onBack, editing }: Props) {
       let videoWatermarked = false;
       let finalVideoThumb: File | null = null;
       let videoThumbWatermarked = false;
+      const hasMediaWork = Boolean(mediaId && (editing?.mediaId || hasAnyMedia));
 
-      if (mediaId && (editing?.mediaId || hasAnyMedia)) {
+      // Step 1: put the logo on each picture. Pictures are small, so this is quick.
+      if (hasMediaWork) {
         allImagesWatermarked = images.length > 0;
         for (let index = 0; index < images.length; index += 1) {
           const item = images[index];
@@ -577,62 +580,16 @@ export default function AddPostForm({ onBack, editing }: Props) {
             finalImages.push(item.file);
             continue;
           }
-          // Every uploaded picture gets one logo, including all 20 pictures.
           setMarkProgress(`Adding logo to picture ${index + 1} of ${images.length}...`);
           const marked = await watermarkImageFile(item.file);
           if (marked === item.file) allImagesWatermarked = false;
           finalImages.push(marked);
         }
-        if (video) {
-          if (video.needsWatermark) {
-            setMarkProgress("Adding logo to the video... this can take a moment.");
-            const result = await watermarkVideoFile(video.file, (percent) => {
-              setMarkProgress(`Adding logo to the video... ${percent}%`);
-            });
-            finalVideo = result.file;
-            videoWatermarked = result.watermarked;
-          } else {
-            finalVideo = video.file;
-            videoWatermarked = true;
-          }
-        }
-        if (video) {
-          if (videoThumb?.file) {
-            if (videoThumb.needsWatermark) {
-              setMarkProgress("Adding logo to the video thumbnail...");
-              finalVideoThumb = await watermarkImageFile(videoThumb.file);
-              videoThumbWatermarked = finalVideoThumb !== videoThumb.file;
-            } else {
-              finalVideoThumb = videoThumb.file;
-              videoThumbWatermarked = true;
-            }
-          }
-          if (!finalVideoThumb) {
-            setMarkProgress("Picking a video thumbnail...");
-            const picked = await captureVideoThumbnails(video.file, 4);
-            const raw = picked[0] ?? null;
-            if (raw) {
-              finalVideoThumb = await watermarkImageFile(raw);
-              videoThumbWatermarked = finalVideoThumb !== raw;
-            }
-          }
-        }
-        setMarkProgress("");
-        await writeListingMedia(mediaId, {
-          images: finalImages,
-          video: finalVideo,
-          imagesWatermarked: allImagesWatermarked,
-          videoWatermarked,
-          videoThumbnail: finalVideoThumb,
-          videoThumbnailWatermarked: videoThumbWatermarked,
-        });
       }
 
       listing.imageCount = finalImages.length;
-      listing.hasVideo = Boolean(finalVideo);
+      listing.hasVideo = Boolean(video);
       listing.imagesWatermarked = allImagesWatermarked;
-      listing.videoWatermarked = finalVideo ? videoWatermarked : undefined;
-      listing.videoThumbnailWatermarked = finalVideoThumb ? videoThumbWatermarked : undefined;
 
       const current = readLocalList<PropertyListing>("afoluxhomes.properties");
       const isLocalListing = current.some((item) => item.id === listing.id);
@@ -652,20 +609,37 @@ export default function AddPostForm({ onBack, editing }: Props) {
         setSavedAsEdit(false);
       }
 
-      // Publish the listing and its watermarked pictures/video so every visitor can see it.
+      // Step 2: publish the listing text first, so it is live on every device at once.
+      // Then upload the pictures. If the phone sleeps or the network drops, the listing is already live.
       let wasPublished = false;
       let publishNote = "";
+      let mediaNote = "";
       try {
-        if (finalImages.length || finalVideo || finalVideoThumb) {
-          await uploadListingMedia(
-            listing.id,
-            { images: finalImages, video: finalVideo, videoThumbnail: finalVideoThumb },
-            setMarkProgress,
-          );
+        if (hasMediaWork) {
+          await writeListingMedia(mediaId as string, {
+            images: finalImages,
+            video: null,
+            imagesWatermarked: allImagesWatermarked,
+            videoWatermarked: false,
+            videoThumbnail: null,
+            videoThumbnailWatermarked: false,
+          });
         }
         setMarkProgress("Publishing the listing...");
         await saveSharedListing(listing);
         wasPublished = true;
+        if (finalImages.length) {
+          try {
+            await uploadListingMedia(
+              listing.id,
+              { images: finalImages, video: null, videoThumbnail: null },
+              setMarkProgress,
+            );
+          } catch {
+            mediaNote =
+              "The listing is live. Some pictures did not finish uploading. Open Edit and save again to add them.";
+          }
+        }
       } catch (publishFailure) {
         publishNote =
           publishFailure instanceof Error
@@ -677,6 +651,7 @@ export default function AddPostForm({ onBack, editing }: Props) {
 
       setPublished(wasPublished);
       setPublishError(publishNote);
+      if (mediaNote) setVideoNote(mediaNote);
       setSavedListing(listing);
       setSubmitted(true);
       formElement.reset();
@@ -684,6 +659,76 @@ export default function AddPostForm({ onBack, editing }: Props) {
         window.dispatchEvent(new Event("afoluxhomes:listings-changed"));
       } catch {
         // The event is only a hint for the listings bot.
+      }
+
+      // Step 3: the video needs a full re-record on the phone, so finish it after the listing is live.
+      if (video) {
+        setVideoNote("Adding the logo to the video and uploading it. Keep this page open for a moment.");
+        try {
+          if (video.needsWatermark) {
+            setMarkProgress("Adding logo to the video...");
+            const result = await watermarkVideoFile(video.file);
+            finalVideo = result.file;
+            videoWatermarked = result.watermarked;
+          } else {
+            finalVideo = video.file;
+            videoWatermarked = true;
+          }
+          if (videoThumb?.file) {
+            if (videoThumb.needsWatermark) {
+              setMarkProgress("Adding logo to the video thumbnail...");
+              finalVideoThumb = await watermarkImageFile(videoThumb.file);
+              videoThumbWatermarked = finalVideoThumb !== videoThumb.file;
+            } else {
+              finalVideoThumb = videoThumb.file;
+              videoThumbWatermarked = true;
+            }
+          }
+          if (!finalVideoThumb) {
+            setMarkProgress("Picking a video thumbnail...");
+            const picked = await captureVideoThumbnails(video.file, 4);
+            const raw = picked[0] ?? null;
+            if (raw) {
+              finalVideoThumb = await watermarkImageFile(raw);
+              videoThumbWatermarked = finalVideoThumb !== raw;
+            }
+          }
+          if (hasMediaWork) {
+            await writeListingMedia(mediaId as string, {
+              images: finalImages,
+              video: finalVideo,
+              imagesWatermarked: allImagesWatermarked,
+              videoWatermarked,
+              videoThumbnail: finalVideoThumb,
+              videoThumbnailWatermarked: videoThumbWatermarked,
+            });
+          }
+          await uploadListingMedia(
+            listing.id,
+            { images: [], video: finalVideo, videoThumbnail: finalVideoThumb },
+            setMarkProgress,
+          );
+          const updated: PropertyListing = {
+            ...listing,
+            hasVideo: Boolean(finalVideo),
+            videoWatermarked: finalVideo ? videoWatermarked : undefined,
+            videoThumbnailWatermarked: finalVideoThumb ? videoThumbWatermarked : undefined,
+          };
+          if (wasPublished) {
+            await saveSharedListing(updated);
+          }
+          setSavedListing(updated);
+          setVideoNote("");
+          try {
+            window.dispatchEvent(new Event("afoluxhomes:listings-changed"));
+          } catch {
+            // The event is only a hint for the listings bot.
+          }
+        } catch {
+          setVideoNote("The video could not finish uploading. The listing is live with its pictures. Edit it and save again to add the video.");
+        } finally {
+          setMarkProgress("");
+        }
       }
     } catch (saveError) {
       setMarkProgress("");
@@ -694,6 +739,55 @@ export default function AddPostForm({ onBack, editing }: Props) {
       );
     }
   }
+
+  // Try the website again for a listing that was saved on this device only.
+  async function publishAgain() {
+    if (!savedListing) return;
+    setMarkProgress("Publishing the listing...");
+    setPublishError("");
+    try {
+      await saveSharedListing(savedListing);
+      setPublished(true);
+      setVideoNote("");
+      if (savedListing.mediaId) {
+        try {
+          const media = await readListingMedia(savedListing.mediaId);
+          if (media?.images.length) {
+            await uploadListingMedia(
+              savedListing.id,
+              { images: media.images, video: null, videoThumbnail: null },
+              setMarkProgress,
+            );
+          }
+        } catch {
+          setVideoNote("The listing is live. Some pictures did not finish uploading. Save it again to add them.");
+        }
+      }
+      try {
+        window.dispatchEvent(new Event("afoluxhomes:listings-changed"));
+      } catch {
+        // The event is only a hint for the listings bot.
+      }
+    } catch (retryFailure) {
+      setPublishError(
+        retryFailure instanceof Error
+          ? retryFailure.message
+          : "The listing could not be published to the website.",
+      );
+    } finally {
+      setMarkProgress("");
+    }
+  }
+
+  useEffect(() => {
+    if (!submitted || published || !savedListing) return undefined;
+    const retry = () => {
+      void publishAgain();
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitted, published, savedListing]);
 
   return (
     <main className="min-h-[75vh] bg-[#080707] px-4 py-12 sm:px-6 lg:px-8">
@@ -735,6 +829,12 @@ export default function AddPostForm({ onBack, editing }: Props) {
                   ? "Every visitor can now see this property on the front page and on the listing pages."
                   : `It is saved on this device only. ${publishError || "Sign in as admin and save again to publish it to the website."}`}
               </p>
+              {videoNote && <p className="mt-2 text-sm text-amber-200">{videoNote}</p>}
+              {!published && (
+                <Button onClick={publishAgain} className="mt-3 bg-gradient-to-r from-amber-500 to-amber-300 font-bold text-black">
+                  Publish again
+                </Button>
+              )}
               {savedListing && <ShareSection listing={savedListing} />}
               <Button onClick={onBack} className="mt-4 bg-gradient-to-r from-amber-500 to-amber-300 text-black font-bold">
                 Return to home
