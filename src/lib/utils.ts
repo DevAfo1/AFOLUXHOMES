@@ -135,6 +135,7 @@ export async function watermarkVideoFile(
   file: File,
   onProgress?: (percent: number) => void,
 ): Promise<{ file: File; watermarked: boolean }> {
+  void onProgress;
   const original = { file, watermarked: false };
   try {
     if (typeof MediaRecorder === "undefined") return original;
@@ -212,9 +213,6 @@ export async function watermarkVideoFile(
           // One transparent gold logo, bottom right — same style as pictures.
           ctx.drawImage(mark, x, y, mw, mh);
           ctx.restore();
-          if (onProgress && Number.isFinite(video.duration) && video.duration > 0) {
-            onProgress(Math.min(99, Math.round((video.currentTime / video.duration) * 100)));
-          }
         } catch {
           // Skip a bad frame.
         }
