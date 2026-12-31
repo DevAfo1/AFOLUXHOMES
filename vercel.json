@@ -1,5 +1,6 @@
 {
   "redirects": [
+    { "source": "/locations/ibadan", "destination": "/", "permanent": true },
     { "source": "/properties/for-sale", "destination": "/buy-property-in-ibadan", "permanent": true },
     { "source": "/properties/for-rent", "destination": "/rent-property-in-ibadan", "permanent": true },
     { "source": "/properties/luxury-homes", "destination": "/luxury-homes-in-ibadan", "permanent": true },
