@@ -54,7 +54,7 @@ export default function NewsletterSignup() {
               Add your email to receive Afoluxhomes news, new property alerts and housing updates.
             </p>
           </div>
-          <form onSubmit={subscribe} className="grid gap-2">
+          <form onSubmit={subscribe} data-analytics-form="newsletter" className="grid gap-2">
             <label htmlFor="newsletter-email" className="sr-only">Email address</label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
