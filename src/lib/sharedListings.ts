@@ -65,8 +65,8 @@ export async function saveSharedListing(listing: PropertyListing): Promise<void>
   }
 }
 
-// Larger parts mean fewer round trips on slow mobile data. The server accepts up to 4 MB of base64.
-const CHUNK_BYTES = 2 * 1024 * 1024;
+// Upload each file in one request where possible. The server accepts up to 4 MB of base64.
+const CHUNK_BYTES = 2_600_000;
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -87,18 +87,15 @@ async function uploadOne(
   index: number,
   file: File,
   onProgress?: (message: string) => void,
+  imageCount = 1,
 ) {
   if (!file.size) return;
   const total = Math.max(1, Math.ceil(file.size / CHUNK_BYTES));
+  if (onProgress) {
+    const label = kind === "image" ? `picture ${index + 1} of ${imageCount}` : "video";
+    onProgress(`Uploading ${label}...`);
+  }
   for (let chunk = 0; chunk < total; chunk += 1) {
-    if (onProgress) {
-      const label = kind === "image" ? `picture ${index + 1}` : "video";
-      onProgress(
-        total > 1
-          ? `Uploading ${label} (${Math.min(99, Math.round(((chunk + 1) / total) * 100))}%)...`
-          : `Uploading ${label}...`,
-      );
-    }
     const part = file.slice(chunk * CHUNK_BYTES, (chunk + 1) * CHUNK_BYTES);
     const data = await blobToBase64(part);
     const response = await fetch("/api/media", {
@@ -135,7 +132,7 @@ export async function uploadListingMedia(
   const token = await getAdminToken();
   if (!token) throw new Error("Admin sign-in is required to publish pictures and videos.");
   for (let index = 0; index < media.images.length; index += 1) {
-    await uploadOne(token, listingId, "image", index, media.images[index], onProgress);
+    await uploadOne(token, listingId, "image", index, media.images[index], onProgress, media.images.length);
   }
   if (media.video) await uploadOne(token, listingId, "video", 0, media.video, onProgress);
   if (media.videoThumbnail) {
