@@ -20,13 +20,29 @@ export type SharedMedia = {
 
 export type SharedListing = PropertyListing & { media?: SharedMedia };
 
-/** Load the admin listings that are shared with every visitor. */
+/**
+ * Load the admin listings that are shared with every visitor.
+ * Newest listing first. The list is also rotated so the home page "Featured
+ * properties" window (which moves each week) always starts with the newest
+ * listings. A listing saved from any device then shows on the home page at
+ * once. The listing page sorts by date, so the rotation does not change it.
+ */
 export async function fetchSharedListings(): Promise<SharedListing[]> {
   try {
     const response = await fetch("/api/listings", { cache: "no-store" });
     if (!response.ok) return [];
     const data = (await response.json()) as { listings?: SharedListing[] };
-    return Array.isArray(data?.listings) ? data.listings : [];
+    const list = Array.isArray(data?.listings) ? data.listings : [];
+    const sorted = [...list].sort(
+      (a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
+    );
+    const slots = 9;
+    if (sorted.length <= slots) return sorted;
+    // Match the home page weekly window: week number * 9, wrapped by list length.
+    const week = Math.floor((Math.floor(Date.now() / 864e5) + 3) / 7);
+    const start = (week * slots) % sorted.length;
+    const cut = sorted.length - start;
+    return [...sorted.slice(cut), ...sorted.slice(0, cut)];
   } catch {
     return [];
   }
