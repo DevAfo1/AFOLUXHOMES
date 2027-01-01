@@ -168,6 +168,8 @@ export async function GET(request, response) {
             : undefined,
       };
     });
+    // Newest listing first, so a listing saved from any device is on top right away.
+    listings.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
     response.setHeader("Cache-Control", "no-store");
     return json(response, 200, { listings });
   } catch {
